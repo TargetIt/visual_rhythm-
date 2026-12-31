@@ -359,3 +359,48 @@ input[type=checkbox]{width:20px;height:20px;cursor:pointer}
   .workspace:has(#ahead:not([hidden])) .tap{min-height:76px}
   .workspace:has(#ahead:not([hidden])) .touch-label svg{width:24px;height:24px}
 }
+
+/* 陕北说书 · 三弦 */
+body.shanbei {
+  --ink:#38251d;--muted:#795f4e;--line:#eaddca;--brand:#af381d;--pale:#ffe6d3;--light:#f7efe3;
+  --paper:#fffbf3;display:flow-root;min-height:100svh;color:var(--ink);background:#f5ebdb
+}
+.shanbei .topbar,.shanbei .panel,.shanbei dialog {background:var(--paper);color:var(--ink)}
+.shanbei h1 img{filter:hue-rotate(115deg) saturate(.71) brightness(.91)}
+.shanbei nav button {color:var(--muted)}
+.shanbei #course-title{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif;font-weight:800}
+.shanbei .lesson[aria-pressed=false] .num{background:var(--light);color:var(--muted)}
+.shanbei #purpose:before{background:#c98757}
+.shanbei nav a,.shanbei .outline,.shanbei .tempo button:not(#tempo){border-color:var(--line);color:var(--brand);background:var(--paper)}
+.shanbei .primary{box-shadow:0 4px 10px #90351524}
+.shanbei :focus-visible{outline-color:#c56231}
+.shanbei .digits b,.shanbei #stages b{background:var(--light)}
+.shanbei .digits .lit b,.shanbei #stages .current b{background:var(--brand)}
+.shanbei #stages .done b{background:#e2ebd7}
+.shanbei .staff .cell{fill:#f2eadd}
+.shanbei .staff .quarter{fill:#f9dfac}
+.shanbei .staff .eighth{fill:#ffceb2}
+.shanbei .staff .sixteenth{fill:#d6e5d7}
+.shanbei .staff .long{fill:#f5eabf}
+.shanbei .staff .silent{fill:#eee8de}
+.shanbei .staff g.lit{color:#95210a}
+.shanbei .staff .cell.lit{filter:none;fill:#ffedc0}
+/* Loess terraces and setting sun. Keep the middle clear for the tap prompt. */
+.shanbei #pads .tap {
+  background-color:#ffeed2;color:#822c13;border-color:#e6b17f;
+  box-shadow:0 4px 0 #edc69f,inset 0 2px 0 #fff9ef;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 160' preserveAspectRatio='none'%3E%3Cpath fill='%23f5cf99' d='M0 66l40 16 12 11 27 5 8 9 19 3 23 14 74 6 43-13 20-14 11-3 22-16 22-4 21-19 18-5v104H0Z'/%3E%3Cpath fill='%23e59a5d' d='M0 93l23 9 6 10 29 2 13 6 29 3 24 14 43 1 42 14 34-6 18-16 23-5 22-17 11-2 7-11 20-3 16-8v76H0Z'/%3E%3Cpath fill='%23c55a30' d='M0 126l47 4 14 7 34 4 24 11 61 8h47l23-5 29-10 19-4 16-14 14-1 10-11 22-4v49H0Z'/%3E%3Cpath fill='none' stroke='%23ffddac' stroke-width='1.6' d='M282 160q31-4 36-15t42-12m-50 27q12-1 16-7t34-7M0 145q33-4 54 7t31 8'/%3E%3C/svg%3E"),radial-gradient(circle at 84% 43%,#e98247 0 7.4%,transparent 7.7%);
+  background-size:100% 100%,min(100%,460px) 100%;background-position:right center;background-repeat:no-repeat
+}
+.shanbei #pads .wave{display:none}
+/* The three strings and pegs scale together, independently of the hills. */
+.shanbei #pads .tap:before{
+  content:"";position:absolute;left:4%;bottom:8%;width:29%;height:85%;pointer-events:none;
+  background:no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 155'%3E%3Cg transform='rotate(28 55 77)'%3E%3Cpath fill='%2372321a' d='M50 7q2-5 12-5l-2 34-1 67h-8l-1-67Z'/%3E%3Cpath stroke='%2372321a' stroke-width='4' stroke-linecap='round' d='M47 12h18m-20 9h18M47 30h18'/%3E%3Cpath fill='%23a3411d' d='M63 10l11-2v8l-11-2ZM47 19l-11-2v8l11-2Zm16 9 11-2v8l-11-2Z'/%3E%3Crect x='31' y='96' width='48' height='50' rx='19' fill='%23612913'/%3E%3Crect x='34' y='97' width='43' height='45' rx='17' fill='%23b54a22'/%3E%3Crect x='38' y='101' width='35' height='37' rx='14' fill='%23ffda91' stroke='%2372321a' stroke-width='2'/%3E%3Cpath stroke='%2366321c' stroke-width='4' d='M45 124h20m-15 12h10'/%3E%3Cpath stroke='%23ffd29b' stroke-width='1' d='M53 35l-1 65m3-65v65m2-65 1 65'/%3E%3Cpath stroke='%2372321a' d='M52 100l-1 36m4-36v36m3-36 1 36'/%3E%3C/g%3E%3C/svg%3E")
+}
+.shanbei kbd{border-color:#c98757}
+.shanbei #pads .tap.struck,.shanbei #pads .tap:active{
+  background-color:#ffca89;box-shadow:inset 0 0 0 3px #b8481f;border-color:#ad3719;transition:none
+}
+@media(hover:hover){.shanbei .primary:hover{background:#95270e}}
+@media(max-width:540px){body.shanbei{background:var(--paper)}}

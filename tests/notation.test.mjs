@@ -20,7 +20,7 @@ test('every measure draws one independent highlight per event with a stable hand
       }
     }
   }
-  assert.equal(bars,425)
+  assert.equal(bars,457)
 })
 
 test('compound pulse divisions, sustained notes, rests and independent reading cues', () => {

@@ -1,6 +1,6 @@
 // All times are seconds relative to the first downbeat of a single pass.
 // In 6/8 the tempo counts dotted quarters. Signed lengths always count sixteenths.
-const METERS = new Map([['4/4', 4], ['3/4', 3], ['6/8', 2]]);
+const METERS = new Map([['2/4', 2], ['4/4', 4], ['3/4', 3], ['6/8', 2]]);
 const PERFECT = 0.05;
 const WINDOW = 0.12;
 const EPS = 1e-9;
@@ -19,7 +19,7 @@ export function makeScore(bars, bpm) {
   }
   const pulse = 60 / bpm;
   const beats = [], events = [];
-  const measures = bars.map(({ meter, lines }, bar) => {
+  const measures = bars.map(({ meter, lines, strokes }, bar) => {
     const count = METERS.get(meter);
     if (!count || !Array.isArray(lines) || lines.length < 1 || lines.length > 2) {
       throw new RangeError('Expected a supported meter and one or two hands');
@@ -32,14 +32,25 @@ export function makeScore(bars, bpm) {
     }
     lines.forEach((line, hand) => {
       if (!Array.isArray(line)) throw new TypeError('Expected a line of signed lengths');
+      if (strokes && (strokes.length !== line.length || lines.length !== 1)) {
+        throw new RangeError('Expected one stroke cue per notation symbol');
+      }
       let offset = 0;
       line.forEach((value, index) => {
         if (!Number.isInteger(value) || !value) throw new RangeError('Invalid note or rest length');
-        events.push({
+        const event = {
           time: (start + offset / units) * pulse,
           duration: Math.abs(value) / units * pulse,
           bar, hand, index, value, rest: value < 0,
-        });
+        };
+        if (strokes) {
+          const stroke = strokes[index];
+          if (event.rest ? stroke !== '空' : !['重','轻','闷'].includes(stroke)) {
+            throw new RangeError('Stroke cue does not match the note or rest');
+          }
+          event.stroke = stroke;
+        }
+        events.push(event);
         offset += Math.abs(value);
       });
       if (offset !== count * units) throw new RangeError(`Bar ${bar + 1} does not fill ${meter}`);

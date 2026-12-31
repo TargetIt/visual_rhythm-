@@ -16,7 +16,7 @@ function clock(t) {
   const timers = new Set();
   t.mock.method(globalThis, 'setInterval', fn => { timers.add(fn); return fn; });
   t.mock.method(globalThis, 'clearInterval', fn => timers.delete(fn));
-  const store = kind => (at, ...args) => events.push({ kind, at, args, gain: args.at(-1) });
+  const store = kind => (at, ...args) => events.push({ kind, at, args, gain: kind === 'guide' ? args[2] : args.at(-1) });
   const audio = {
     now: 10, stopped: 0,
     click: store('click'), guide: store('guide'), speak: store('voice'),
@@ -175,4 +175,28 @@ test('zero volumes mute each bus independently even in count-in, demo and previe
     assert.deepEqual(audible, new Set(['click', 'guide', 'voice'].filter(k => !muted.includes(k))), mode);
     run.cancel();
   }
+});
+
+test('two-beat sanxian cues keep their articulation, rests and placement at different tempos', async t => {
+  const { shanbei } = await import('../web/js/shanbei.js');
+  const { audio, events, advance } = clock(t);
+  for (const exercise of shanbei.exercises) {
+    for (const bpm of [48, 96, 180]) {
+      events.length = 0;
+      const score = makeScore(exercise.bars, bpm);
+      const preview = new Session(score, { ...options, voice: 0 }, 'preview');
+      assert.equal(preview.countIn, 0);
+      close(new Session(score, options, 'guided').countIn, 120 / bpm);
+      const start = audio.now + .08;
+      const run = preview.arm(audio);
+      advance(score.duration + .5);
+      const guides = events.filter(e => e.kind === 'guide');
+      assert.equal(guides.length, score.notes.length);
+      assert.deepEqual(guides.map(e=>e.args[3]), exercise.bars.flatMap(b=>[...b.strokes].filter(s=>s!=='空')));
+      guides.forEach((cue,i) => close(cue.at - start, score.notes[i].time));
+      assert.equal(events.filter(e=>e.kind === 'click').length, exercise.bars.length*2);
+      run.cancel();
+    }
+  }
+  assert.throws(()=>makeScore([{meter:'2/4', strokes:'重轻', lines:[[4,-4]]}], 80), RangeError);
 });

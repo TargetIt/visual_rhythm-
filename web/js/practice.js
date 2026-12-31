@@ -10,7 +10,6 @@ initIcons()
 const audio = new PracticeAudio()
 const volumes = {guide:75,click:56,voice:0,touch:82}
 const config = {...volumes,offset:0,words:true,color:true,finalClick:false,...read('preferences',{})}
-audio.tone = config.tone
 const previewMuted = ()=>!config.guide && !config.click && !config.voice
 const saved = read('last',{})
 const best = read('best',{})
@@ -24,9 +23,10 @@ const key = (l=lesson,i=index)=>l.id+'-'+i
 const normal = ()=>exercise.bpm || lesson.bpm
 const clampBpm = value=>Math.max(40,Math.min(180,Math.round(value)))
 const remember = ()=>save('last',{lesson:lesson.id,index,bpm,mode})
+const toneKey = ()=>lesson.tone ? lesson.tone+'Tone' : 'tone'
 
 function library() {
-  const sections = {1:'基础节奏',7:'进阶节奏',11:'拍号与配合'}
+  const sections = {1:'基础节奏',7:'进阶节奏',11:'拍号与配合',15:'曲艺专项'}
   return lessons.map(l=>{
     const total=l.exercises.length
     const practiced=l.exercises.filter((_,i)=>key(l,i) in best).length
@@ -51,6 +51,8 @@ function choose(number,i,speed) {
   close()
   stop()
   lesson=lessons[number-1] || lessons[0]
+  document.body.classList.toggle('shanbei',lesson.tone==='sanxian')
+  audio.tone=config[toneKey()] || lesson.tone
   index=lesson.exercises[i] ? i : 0
   exercise=lesson.exercises[index]
   hand=-1
@@ -166,7 +168,7 @@ function pads() {
 function padText(label) {
   for (const el of $('pads').children) {
     const h=+el.dataset.pad
-    el.querySelector('strong').textContent=label || (dual()?(h?'右手':'左手'):'轻触打拍')
+    el.querySelector('strong').textContent=label || (dual()?(h?'右手':'左手'):lesson.tone==='sanxian'?'跟弦打拍':'轻触打拍')
   }
 }
 function lockControls(locked) {
@@ -370,9 +372,13 @@ $('method').onclick=()=>{
 }
 $('settings').onclick=()=>{
   stop()
-  settings(audio,config,volumes,()=>{save('preferences',config);refresh()})
+  settings(audio,config,volumes,()=>{
+    config[toneKey()]=audio.tone
+    save('preferences',config)
+    refresh()
+  })
 }
-$('how').onclick=guide
+$('how').onclick=()=>guide(lesson)
 $('history').onclick=()=>{
   stop()
   history(entry=>{
@@ -401,7 +407,12 @@ audio.oninterrupt=interrupt
 document.addEventListener('visibilitychange',()=>{if (document.hidden) interrupt()})
 window.addEventListener('pagehide',interrupt)
 $('lesson-count').textContent=lessons.length+' 课'
-choose(saved.lesson,saved.index,saved.bpm)
+const params=new URLSearchParams(location.search)
+const linkedLesson=lessons.find(l=>l.id===Number(params.get('lesson')))
+const linkedIndex=Number(params.get('group'))-1
+if (linkedLesson?.exercises[linkedIndex]) choose(linkedLesson.id,linkedIndex)
+else if (linkedLesson && linkedLesson.id!==saved.lesson) choose(linkedLesson.id,0)
+else choose(saved.lesson,saved.index,saved.bpm)
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>notify('暂时无法离线使用'))
 }

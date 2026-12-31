@@ -1,6 +1,8 @@
+import { shanbei } from './shanbei.js';
+
 // Original unpitched reading drills. A positive duration is one attack, a
 // negative duration is silence. Both are measured in sixteenth notes.
-// Each bar has one line, except in the last lesson (left and right together).
+// Each bar has one line, except in lesson 14 (left and right together).
 function singleLine(meter) {
   return (title, tip, ...bars) => ({
     title, tip, bars: bars.map(notes => ({ meter, lines: [notes] }))
@@ -268,5 +270,6 @@ export const lessons = [
   lesson(11, '三拍子', '数到三回到一，守住每小节的重心。', 100, triple),
   lesson(12, '三拍与四拍切换', '四分音符等速，只改变每小节的拍数。', 80, meterChanges),
   lesson(13, '六八拍', '每小节两大拍，一大拍分成三格。', 55, sixEight),
-  lesson(14, '双手配合', '左手读上行，右手读下行，分工后合拍。', 70, duet)
+  lesson(14, '双手配合', '左手读上行，右手读下行，分工后合拍。', 70, duet),
+  shanbei
 ];

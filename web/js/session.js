@@ -81,7 +81,7 @@ export class Session {
       for (const e of this.played.notes) {
         const voice = options.voice && e.hand===(this.hand < 0 ? 0 : this.hand)
         add(base+e.time,t=>{
-          if (options.guide) audio.guide(t,e.duration,e.hand,level*options.guide/100)
+          if (options.guide) audio.guide(t,e.duration,e.hand,level*options.guide/100,e.stroke)
           if (voice) audio.speak(t,syllable(e,score),e.duration,level*options.voice/100)
         })
       }

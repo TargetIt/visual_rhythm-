@@ -167,3 +167,42 @@ test('guide tones keep hand cues distinct and never carry a clap into a rest', a
   audio.guide(9, 1, 0);
   assert.equal(sources[6].buffer, sources[0].buffer);
 });
+
+test('sanxian decodes three local attacks once, releases by the rest and recovers after a load error', async t => {
+  const { readFile } = await import('node:fs/promises');
+  const { audio, sources } = fixture(t);
+  let missing = true;
+  const requests = t.mock.method(globalThis, 'fetch', async path => {
+    if (missing) return {ok: false};
+    const file = new URL('../web/' + path, import.meta.url);
+    return new Response(await readFile(file));
+  });
+  window.AudioContext.prototype.decodeAudioData = async bytes => {
+    const header = new DataView(bytes);
+    assert.equal(header.getUint16(20, true), 1);
+    assert.equal(header.getUint16(22, true), 1);
+    const rate = header.getUint32(24, true);
+    assert.equal(rate, 24000);
+    const samples = new Int16Array(bytes, 44);
+    assert.ok(samples.slice(0, rate * .015).some(v => Math.abs(v) > 5000));
+    assert.equal(samples.at(-1), 0);
+    return { duration: samples.length / rate };
+  };
+  audio.tone = 'sanxian';
+  await assert.rejects(audio.unlock(), /三弦/);
+  assert.equal(audio.ready, false);
+  missing = false;
+  await Promise.all([audio.unlock(), audio.unlock()]);
+  assert.equal(audio.ready, true);
+  assert.equal(requests.mock.callCount(), 6);
+  for (const stroke of ['重', '轻', '闷', '空']) audio.guide(5, 1, 0, .7, stroke);
+  audio.guide(6, .125, 0, .7, '重');
+  audio.guide(7, 1, 0, 0, '重');
+  audio.tap(0);
+  assert.deepEqual(sources.map(s => s.stopTime), [5.9, 5.48, 5.144, 6.125, 5.144]);
+  assert.ok(sources.every(s => !s.loop));
+  assert.equal(sources[2].buffer, sources[4].buffer);
+  audio.tone = 'classic';
+  audio.guide(8, 1, 0);
+  assert.equal(sources.at(-1).loop, true);
+});

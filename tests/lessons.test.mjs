@@ -3,10 +3,10 @@ import test from 'node:test';
 import { lessons } from '../web/js/lessons.js';
 import { evaluate, makeScore } from '../web/js/practice-engine.js';
 
-const sizes = [7, 7, 9, 8, 24, 24, 8, 9, 6, 7, 8, 26, 9, 80];
+const sizes = [7, 7, 9, 8, 24, 24, 8, 9, 6, 7, 8, 26, 9, 80, 12];
 const durations = new Set([1, 2, 4, 6, 8, 12, 16]);
 
-test('all 232 practice slots contain named, playable studies and valid notation', () => {
+test('all 244 practice slots contain named, playable studies and valid notation', () => {
   assert.deepEqual(lessons.map(l => l.exercises.length), sizes);
   for (const [index, lesson] of lessons.entries()) {
     assert.equal(lesson.id, index + 1);
@@ -28,7 +28,7 @@ test('all 232 practice slots contain named, playable studies and valid notation'
         for (const line of lines) {
           assert.ok(line.every(n => durations.has(Math.abs(n))), label);
           const length = line.reduce((sum, n) => sum + Math.abs(n), 0);
-          assert.equal(length, { '4/4': 16, '3/4': 12, '6/8': 12 }[meter], label);
+          assert.equal(length, { '2/4': 8, '4/4': 16, '3/4': 12, '6/8': 12 }[meter], label);
         }
       }
 

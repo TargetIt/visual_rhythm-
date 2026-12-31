@@ -50,11 +50,14 @@ dialog.onclick=e=>{
   if (e.clientX<box.left || e.clientY<box.top || e.clientX>box.right || e.clientY>box.bottom) close()
 }
 
-export function guide() {
+export function guide(lesson) {
   modal('怎样练习',`
+    ${lesson.tone==='sanxian'?`<h3>陕北说书 · 三弦</h3>
+    <p>每小节数两拍，木板声帮你稳住速度。跟着弦声打拍，重拨、轻拨、闷音各敲一下，空拍不敲。手机只评落点时间。</p>
+    <p>这是原创节奏练习，三弦音色由 Sound 生成。想单听弦声，可在设置里把节拍器调到零。</p>`:''}
     <h3>先听一遍，再跟着打拍</h3>
     <p>开始前会数一个小节。示范时听节奏，跟练时敲下方打拍区，独练时自己读谱。最后检验会撤掉颜色、读音和逐音提示。</p>
-    <p>Ta 敲一下，Ti-Ti 在一拍里均匀敲两下。长音只在开头敲一次，不用按住。看到 Shh 时不敲，心里继续数拍。</p>
+    ${lesson.tone==='sanxian'?'':'<p>Ta 敲一下，Ti-Ti 在一拍里均匀敲两下。长音只在开头敲一次，不用按住。看到 Shh 时不敲，心里继续数拍。</p>'}
     <h3>一只手就能练</h3>
     <p>电脑按空格键打拍。双手课左手读上行，右手读下行，分别按 F 和 J。手机可以同时触摸左右两区。</p>
     <h3>如何计分</h3>
@@ -73,9 +76,9 @@ export function settings(audio,opts,volumes,apply) {
     <div id="tones" role="group" aria-label="示范音色，点选试听">
       ${Object.entries(guideTones).map(([id,label])=>`<button data-tone="${id}" aria-pressed="${audio.tone===id}">${label}</button>`).join('')}
     </div>
-    <p>点选试听。拍手只提示起音，不延长。</p>
+    <p>点选试听。三弦依次示范重拨、轻拨和闷音。</p>
     <div class="actions"><button class="primary" id="sound-test">测试声音</button><button class="outline" id="restore-audio">恢复默认音量</button></div>
-    <p>测试会以固定音量播放两声。若听不到，请调高媒体音量，检查静音模式和蓝牙耳机。</p>
+    <p>测试音量固定。若听不到，请调高媒体音量，检查静音模式和蓝牙耳机。</p>
     ${sliders.map(([k,label])=>`<label class="slider">${label}<input type="range" data-field="${k}" value="${opts[k]}"
        min="${k==='offset'?-350:0}" max="${k==='offset'?350:100}" step="${k==='offset'?5:1}"><output></output></label>`).join('')}
     <p>合成读音跟随示范和跟练。双手合练时只读上行。延迟为正时，画面和判定一起延后。</p>
@@ -124,6 +127,10 @@ export function settings(audio,opts,volumes,apply) {
     $('calibration').hidden=true
     $('calibrate').textContent='跟拍校准'
     const start=audio.now+.06
+    if (audio.tone==='sanxian') {
+      for (const [i,stroke] of ['重','轻','闷'].entries()) audio.guide(start+i*.46,.45,0,.8,stroke)
+      return
+    }
     audio.guide(start,.32,0,.8)
     audio.guide(start+.45,.60,1,.8)
   }
@@ -131,7 +138,7 @@ export function settings(audio,opts,volumes,apply) {
   const toneButtons=node.querySelectorAll('[data-tone]')
   for (const button of toneButtons) {
     button.onclick=()=>{
-      opts.tone=audio.tone=button.dataset.tone
+      audio.tone=button.dataset.tone
       for (const option of toneButtons) option.setAttribute('aria-pressed',option===button)
       testTone()
     }
@@ -254,7 +261,7 @@ export function review({session,rounds,accuracy,focus,audio,config,retry,next}) 
     const at=audio.now+.2
     for (const b of score.beats) audio.click(at+b.time,b.accent,config.click/100)
     if (mine) for (const t of taps) audio.tap(t.hand,config.touch/100,at+t.time)
-    else for (const e of session.played.notes) audio.guide(at+e.time,e.duration,e.hand,config.guide/100)
+    else for (const e of session.played.notes) audio.guide(at+e.time,e.duration,e.hand,config.guide/100,e.stroke)
     timer=setTimeout(()=>button.setAttribute('aria-pressed','false'),(score.duration+.3)*1000)
   }
   node.onclick=e=>{

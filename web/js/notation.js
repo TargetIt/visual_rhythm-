@@ -15,6 +15,7 @@ export function syllable(e, score) {
 }
 
 function caption(e, score) {
+  if (e.stroke) return e.stroke
   if (e.rest) return 'Shh'
   if (score.bars[e.bar].meter === '6/8') return e.value === 12 ? 'To – e' : syllable(e, score)
   return ({ 6: 'Ta-i', 8: 'To – e', 12: 'To – e – o', 16: 'To' })[e.value] || syllable(e, score)

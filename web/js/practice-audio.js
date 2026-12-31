@@ -3,7 +3,25 @@ import { clapPCM } from './clap.js';
 // All cues play locally. They share the same audio clock as the tap
 // targets, including the optional spoken cues (no speechSynthesis queue).
 const TAU = Math.PI * 2;
-export const guideTones = { mallet: '木琴', clap: '拍手', classic: '电子音' };
+export const guideTones = { mallet: '木琴', clap: '拍手', classic: '电子音', sanxian: '三弦' };
+
+// Three independent, trimmed one-shots. Decode before the count-in so network
+// latency can't move one pluck in relation to the others.
+async function loadPlucks(ctx) {
+  const samples = { '重': 'strong', '轻': 'light', '闷': 'muted' };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const entries = await Promise.all(Object.entries(samples).map(async ([stroke, file]) => {
+      const response = await fetch('./audio/sanxian-' + file + '.wav', { signal: controller.signal });
+      if (!response.ok) throw new Error('三弦音色加载失败');
+      return [stroke, await ctx.decodeAudioData(await response.arrayBuffer())];
+    }));
+    return Object.fromEntries(entries);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 function render(ctx, seconds, peak, sample) {
   const rate = ctx.sampleRate;
@@ -129,7 +147,10 @@ export class PracticeAudio {
   set tone(value) {
     this.#tone = Object.prototype.hasOwnProperty.call(guideTones, value) ? value : 'mallet';
   }
-  get ready() { return this.#ctx?.state === 'running' && !!this.#kit; }
+  get ready() {
+    return this.#ctx?.state === 'running' && !!this.#kit
+      && (this.tone !== 'sanxian' || !!this.#kit.plucks);
+  }
 
   async unlock() {
     if (this.ready) return;
@@ -179,18 +200,30 @@ export class PracticeAudio {
       }
     }
     if (!this.#kit) this.#kit = makeKit(ctx);
+    const kit = this.#kit;
+    if (this.tone === 'sanxian' && !kit.plucks) {
+      if (!kit.loading) kit.loading = loadPlucks(ctx);
+      try { kit.plucks = await kit.loading; }
+      finally { kit.loading = null; }
+      if (ctx !== this.#ctx || ctx.state !== 'running') throw new Error('音频中断');
+    }
   }
 
   click(at, accent, gain = 1) {
     this.#play(this.#kit?.clicks[accent ? 1 : 0], at, gain);
   }
 
-  guide(at, duration, hand, gain = 1) {
+  guide(at, duration, hand, gain = 1, stroke) {
+    if (this.tone === 'sanxian') {
+      this.#play(this.#kit?.plucks?.[stroke || (hand ? '轻' : '重')], at, gain, duration);
+      return;
+    }
     this.#play(this.#kit?.guides[this.tone][hand], at, gain, duration, this.tone !== 'clap');
   }
 
   tap(hand, gain = 1, at = this.now) {
-    this.#play(this.#kit?.fingers[hand], at, gain);
+    const hit = this.tone === 'sanxian' ? this.#kit?.plucks?.['闷'] : this.#kit?.fingers[hand];
+    this.#play(hit, at, gain);
   }
 
   speak(at, syllable, duration, gain = 1) {
