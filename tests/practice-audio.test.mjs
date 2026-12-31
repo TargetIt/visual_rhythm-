@@ -137,3 +137,33 @@ test('a blocked audio start times out and a new gesture can recover', async t =>
   audio.tap(0);
   assert.equal(sources.length, 1);
 });
+
+test('guide tones keep hand cues distinct and never carry a clap into a rest', async t => {
+  const { audio, sources } = fixture(t);
+  await audio.unlock();
+  assert.equal(audio.tone, 'mallet');
+  for (const tone of ['mallet', 'classic', 'clap']) {
+    audio.tone = tone;
+    audio.guide(5, 2, 0, .75);
+    audio.guide(7, .075, 1, .75);
+    audio.guide(8, .5, 0, 0);
+  }
+  assert.equal(sources.length, 6);
+  assert.equal(new Set(sources.map(s => s.buffer)).size, 6);
+  for (const s of sources) {
+    assert.equal(s.level.gain.value, .75);
+    const samples = s.buffer.getChannelData(0);
+    assert.ok(samples.every(x => Number.isFinite(x) && Math.abs(x) <= 1));
+    assert.ok(samples.slice(0, 500).some(x => Math.abs(x) > .2));
+  }
+  for (const s of sources.slice(0, 4)) {
+    assert.ok(s.loop && s.loopEnd <= s.buffer.duration);
+    assert.equal(s.stopTime, s.startTime === 5 ? 7 : 7.075);
+  }
+  assert.ok(!sources[4].loop && !sources[5].loop);
+  assert.ok(sources[4].stopTime > 5.08 && sources[4].stopTime < 5.2);
+  assert.equal(sources[5].stopTime, 7.075);
+  audio.tone = 'unknown';
+  audio.guide(9, 1, 0);
+  assert.equal(sources[6].buffer, sources[0].buffer);
+});

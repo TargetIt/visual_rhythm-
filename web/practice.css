@@ -158,6 +158,9 @@ dialog::backdrop {background:rgba(30,33,63,.35);backdrop-filter:blur(5px)}
 .option {display:block;padding:13px 16px}
 .option small{display:block;margin:4px 0 0}
 #content [aria-pressed=true]{background:var(--pale);color:var(--brand)}
+#tones{display:flex;gap:8px;margin:10px 0 6px}
+#tones button{flex:1;min-height:44px;border:1px solid var(--line);font-size:15px}
+#tones [aria-pressed=true]{border-color:var(--brand)}
 .toggle,.slider{padding:10px 0;gap:15px;font-size:14px;font-weight:550}
 input{accent-color:var(--brand)}
 .slider input{flex:1}

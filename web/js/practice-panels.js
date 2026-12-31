@@ -2,6 +2,7 @@ import { icon } from './icons.js'
 import { lessons } from './lessons.js'
 import { notation } from './notation.js'
 import { lastMatching } from './practice-engine.js'
+import { guideTones } from './practice-audio.js'
 
 export const $ = id=>document.getElementById(id)
 export const setButton = (id,symbol,label)=>{$(id).innerHTML=icon(symbol)+label}
@@ -68,6 +69,11 @@ export function settings(audio,opts,volumes,apply) {
   const sliders=[['click','节拍器'],['guide','节奏示范'],['voice','合成读音'],['touch','敲击反馈'],['offset','音画延迟']]
   const toggles=[['color','节奏色块'],['words','显示读音'],['finalClick','检验时保留节拍器']]
   const node=modal('练习设置',`
+    <h3>示范音色</h3>
+    <div id="tones" role="group" aria-label="示范音色，点选试听">
+      ${Object.entries(guideTones).map(([id,label])=>`<button data-tone="${id}" aria-pressed="${audio.tone===id}">${label}</button>`).join('')}
+    </div>
+    <p>点选试听。拍手只提示起音，不延长。</p>
     <div class="actions"><button class="primary" id="sound-test">测试声音</button><button class="outline" id="restore-audio">恢复默认音量</button></div>
     <p>测试会以固定音量播放两声。若听不到，请调高媒体音量，检查静音模式和蓝牙耳机。</p>
     ${sliders.map(([k,label])=>`<label class="slider">${label}<input type="range" data-field="${k}" value="${opts[k]}"
@@ -113,13 +119,22 @@ export function settings(audio,opts,volumes,apply) {
     clearTimeout(timer)
     return true
   }
-  $('sound-test').onclick=async()=>{
+  async function testTone() {
     if (!await prepareSound()) return
     $('calibration').hidden=true
     $('calibrate').textContent='跟拍校准'
     const start=audio.now+.06
     audio.guide(start,.32,0,.8)
-    audio.guide(start+.45,.32,1,.8)
+    audio.guide(start+.45,.60,1,.8)
+  }
+  $('sound-test').onclick=testTone
+  const toneButtons=node.querySelectorAll('[data-tone]')
+  for (const button of toneButtons) {
+    button.onclick=()=>{
+      opts.tone=audio.tone=button.dataset.tone
+      for (const option of toneButtons) option.setAttribute('aria-pressed',option===button)
+      testTone()
+    }
   }
   $('calibrate').onclick=async()=>{
     if (!await prepareSound()) return

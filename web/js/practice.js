@@ -10,6 +10,7 @@ initIcons()
 const audio = new PracticeAudio()
 const volumes = {guide:75,click:56,voice:0,touch:82}
 const config = {...volumes,offset:0,words:true,color:true,finalClick:false,...read('preferences',{})}
+audio.tone = config.tone
 const previewMuted = ()=>!config.guide && !config.click && !config.voice
 const saved = read('last',{})
 const best = read('best',{})

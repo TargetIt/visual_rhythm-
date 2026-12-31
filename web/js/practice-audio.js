@@ -1,6 +1,9 @@
-// All cues are generated locally. They share the same audio clock as the tap
+import { clapPCM } from './clap.js';
+
+// All cues play locally. They share the same audio clock as the tap
 // targets, including the optional spoken cues (no speechSynthesis queue).
 const TAU = Math.PI * 2;
+export const guideTones = { mallet: '木琴', clap: '拍手', classic: '电子音' };
 
 function render(ctx, seconds, peak, sample) {
   const rate = ctx.sampleRate;
@@ -68,10 +71,36 @@ function syllable(ctx, name) {
   });
 }
 
+function handClaps(ctx) {
+  const bytes = Uint8Array.from(atob(clapPCM), c => c.charCodeAt(0));
+  const pcm = new DataView(bytes.buffer);
+  // Play the right hand slightly higher so both onsets are distinguishable.
+  return [24000, 28800].map(rate => {
+    const buffer = ctx.createBuffer(1, bytes.length / 2, rate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = pcm.getInt16(2 * i, true) / 32768;
+    return buffer;
+  });
+}
+
+function mallet(ctx, hz) {
+  return render(ctx, .6, .51, t => {
+    const phase = TAU * hz * t;
+    // Felt impact and the high modes of the bar die out before the loop.
+    const decay = Math.max(0, 1 - 4 * t);
+    const body = (.25 + .65 * decay * decay) * Math.sin(phase)
+      + .045 * Math.sin(phase + TAU * 4 * t);
+    const attack = .38 * Math.sin(phase * 4.02) * Math.exp(-29 * t)
+      + .12 * Math.sin(phase * 9.61) * Math.exp(-66 * t)
+      + .10 * (Math.random() * 2 - 1) * Math.exp(-320 * t);
+    return (body + attack * decay) * Math.min(1, t / .0025);
+  });
+}
+
 function makeKit(ctx) {
   // These frequencies complete an integer number of cycles in 250 ms.
   // Loop only the sustain, never the initial percussive attack.
-  const guide = [328, 492].map(hz => render(ctx, .6, .39, t => {
+  const classic = [328, 492].map(hz => render(ctx, .6, .39, t => {
     const p = TAU * hz * t;
     const attack = Math.exp(-t * 38);
     return (.38 + .55 * attack) * Math.sin(p)
@@ -82,19 +111,24 @@ function makeKit(ctx) {
   return {
     clicks: [knock(ctx, 938), knock(ctx, 1400)],
     fingers: [knock(ctx, 420, true), knock(ctx, 672, true)],
-    guide,
+    guides: { classic, mallet: [392, 524].map(hz => mallet(ctx, hz)), clap: handClaps(ctx) },
     words: Object.fromEntries(words.map(name => [name, syllable(ctx, name)]))
   };
 }
 
 export class PracticeAudio {
   oninterrupt = null;
+  #tone = 'mallet';
   #ctx;
   #output;
   #kit;
   #voices = new Set();
 
   get now() { return this.#ctx?.currentTime ?? 0; }
+  get tone() { return this.#tone; }
+  set tone(value) {
+    this.#tone = Object.prototype.hasOwnProperty.call(guideTones, value) ? value : 'mallet';
+  }
   get ready() { return this.#ctx?.state === 'running' && !!this.#kit; }
 
   async unlock() {
@@ -152,7 +186,7 @@ export class PracticeAudio {
   }
 
   guide(at, duration, hand, gain = 1) {
-    this.#play(this.#kit?.guide[hand], at, gain, duration, true);
+    this.#play(this.#kit?.guides[this.tone][hand], at, gain, duration, this.tone !== 'clap');
   }
 
   tap(hand, gain = 1, at = this.now) {
