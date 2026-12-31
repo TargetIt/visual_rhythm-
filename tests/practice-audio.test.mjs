@@ -93,3 +93,47 @@ test('short and sustained notes end by the rest, interruption cancels queued sou
   audio.tap(0);
   assert.equal(sources.length, 4);
 });
+
+test('request media playback on supporting phones before resuming audio', async t => {
+  const { audio } = fixture(t);
+  const session = { type: 'auto' };
+  window.navigator = { audioSession: session };
+  window.AudioContext.prototype.resume = async function () {
+    assert.equal(session.type, 'playback');
+    this.state = 'running';
+  };
+  assert.equal(audio.ready, false);
+  await audio.unlock();
+  assert.equal(audio.ready, true);
+});
+
+test('an unavailable audio session setting does not prevent playback', async t => {
+  const { audio, sources } = fixture(t);
+  window.navigator = { audioSession: { set type(value) { throw new Error('Unsupported'); } } };
+  await audio.unlock();
+  audio.tap(0);
+  assert.equal(sources.length, 1);
+});
+
+test('a blocked audio start times out and a new gesture can recover', async t => {
+  const fx = fixture(t);
+  const { audio, sources } = fx;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const proto = window.AudioContext.prototype;
+  const resume = proto.resume;
+  proto.resume = () => new Promise(() => {});
+  let interrupted = false;
+  audio.oninterrupt = () => { interrupted = true; };
+  const blocked = audio.unlock();
+  const stalled = fx.ctx;
+  stalled.onstatechange?.();
+  t.mock.timers.tick(3000);
+  await assert.rejects(blocked, /超时/);
+  assert.equal(interrupted, false, 'initial suspended event must not cancel the retry message');
+  assert.equal(audio.ready, false);
+  proto.resume = resume;
+  await audio.unlock();
+  assert.notEqual(fx.ctx, stalled);
+  audio.tap(0);
+  assert.equal(sources.length, 1);
+});

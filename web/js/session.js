@@ -1,4 +1,4 @@
-import { evaluate, passIndex } from './practice-engine.js'
+import { evaluate, lastMatching, passIndex } from './practice-engine.js'
 import { syllable } from './notation.js'
 
 export const modes = {
@@ -34,7 +34,7 @@ export class Session {
     const pass = Math.max(this.first, Math.min(Math.floor((time+1e-9)/score.duration), phases.length-1))
     const elapsed = time - pass*score.duration
     const pos = Math.max(0, Math.min(elapsed+1e-9, score.duration-.00001))
-    const beat = score.beats.findLast(b=>b.time <= pos)
+    const beat = lastMatching(score.beats,b=>b.time <= pos)
     const event = e => e.bar === beat.bar && e.time <= pos && e.time + e.duration > pos
     const pulse = score.beats[0].duration
     const remaining = Math.min(Math.round(this.countIn/pulse),Math.max(0,Math.ceil((-elapsed-1e-9)/pulse)))

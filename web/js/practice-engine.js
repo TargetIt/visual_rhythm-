@@ -6,6 +6,13 @@ const WINDOW = 0.12;
 const EPS = 1e-9;
 const byTime = (a, b) => a.time - b.time || a.hand - b.hand;
 
+// Keep frame rendering and scoring compatible with older mobile WebViews.
+export function lastMatching(items, predicate) {
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (predicate(items[i])) return items[i];
+  }
+}
+
 export function makeScore(bars, bpm) {
   if (!Array.isArray(bars) || !bars.length || !Number.isFinite(bpm) || bpm <= 0) {
     throw new RangeError('Expected bars and a positive tempo');
@@ -53,7 +60,7 @@ export function passIndex(score, time, hand = 0, count = Infinity) {
   if (pass >= count - 1) return count - 1;
   const lead = (pass + 1) * score.duration - time;
   if (!startsOnBeat || lead > WINDOW + EPS) return pass;
-  const last = score.events.findLast(e => e.hand === hand);
+  const last = lastMatching(score.events, e => e.hand === hand);
   // A tap exactly halfway between adjacent onsets belongs to the earlier one.
   const advance = last.rest ? lead <= last.duration / 3 + EPS : lead < last.duration / 2 - EPS;
   return advance ? pass + 1 : pass;
@@ -98,8 +105,8 @@ function match(notes, taps) {
 
 function locate(score, { time, hand = 0 }) {
   if (!Number.isFinite(time) || (hand !== 0 && hand !== 1)) throw new RangeError('Invalid tap');
-  const bar = score.bars.findLast(b => b.time <= time + EPS)?.index ?? 0;
-  const event = score.events.findLast(e =>
+  const bar = lastMatching(score.bars, b => b.time <= time + EPS)?.index ?? 0;
+  const event = lastMatching(score.events, e =>
     e.hand === hand && e.bar === bar && e.time <= Math.max(0, time) + EPS);
   return { time, hand, bar, event };
 }

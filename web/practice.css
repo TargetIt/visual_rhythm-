@@ -136,6 +136,7 @@ kbd {font:500 11px/1.5 -apple-system,sans-serif;border-radius:5px;border:1px sol
 .primary,.outline {height:54px;border-radius:15px;font-size:16px;font-weight:650}
 .actions .primary {flex:1.85}
 .actions .outline {flex:1}
+#sound-test {flex:1}
 .primary{background:var(--brand);color:white;box-shadow:0 4px 10px #5d4dd627}
 .outline{background:white;border:1px solid #daddec;color:#444967}
 .wide {width:100%;margin-top:12px}

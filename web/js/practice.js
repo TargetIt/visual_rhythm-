@@ -8,12 +8,13 @@ import { review, settings, guide, history, modal, close, read, save, notify, $, 
 
 initIcons()
 const audio = new PracticeAudio()
-const defaults = {guide:75,click:56,voice:0,touch:82,offset:0,words:true,color:true,finalClick:false}
-const config = {...defaults,...read('preferences',{})}
+const volumes = {guide:75,click:56,voice:0,touch:82}
+const config = {...volumes,offset:0,words:true,color:true,finalClick:false,...read('preferences',{})}
+const previewMuted = ()=>!config.guide && !config.click && !config.voice
 const saved = read('last',{})
 const best = read('best',{})
 const modeNames = {progressive:'四遍渐进',guided:'连续跟练',solo:'自主练习'}
-let mode = Object.hasOwn(modeNames,saved.mode) ? saved.mode : 'progressive'
+let mode = Object.prototype.hasOwnProperty.call(modeNames,saved.mode) ? saved.mode : 'progressive'
 let lesson, exercise, index, bpm, score, barIndex, hand=-1, focus=-1
 let run, playback, frame, lastPaint, starting=false, generation=0
 const dual = ()=>exercise.bars[0].lines.length === 2
@@ -140,11 +141,22 @@ function pads() {
       <kbd>${dual()?(h?'J':'F'):'空格键'}</kbd></span>${waves()}
     </button>`).join('')
   for (const el of $('pads').children) {
+    const pending=new Set()
     el.onpointerdown=e=>{
       if (e.button!==0) return
+      // A first touch only activates media on release. Once running, always
+      // score the press itself so holding a finger never shifts the beat.
+      if (!run && !audio.ready && e.pointerType!=='mouse') {
+        pending.add(e.pointerId)
+        return
+      }
       e.preventDefault()
       strike(+el.dataset.pad)
     }
+    el.onpointerup=e=>{
+      if (pending.delete(e.pointerId) && !run) strike(+el.dataset.pad)
+    }
+    el.onpointercancel=e=>pending.delete(e.pointerId)
     el.oncontextmenu=e=>e.preventDefault()
     el.onclick=e=>{if (e.detail===0) strike(+el.dataset.pad)}
   }
@@ -166,7 +178,7 @@ function resetScreen() {
   pads()
   stages()
   signal(focus>=0 ? '只练当前小节，点上方 × 返回整组。' : exercise.tip)
-  setButton('preview','headphones','试听')
+  setButton('preview','headphones',previewMuted()?'开启声音':'试听')
   setButton('start','play','开始练习')
   document.body.classList.remove('busy','paused')
   lockControls(false)
@@ -195,8 +207,10 @@ function strike(h) {
   if (playback) {
     if (run.record(playback.clock(),h)) audio.tap(h,config.touch/100)
   } else if (!run) {
+    if (!config.touch) {notify('敲击反馈已关闭，可在设置中调高音量。');return}
     const id=generation
-    audio.unlock().then(()=>{if (id===generation) audio.tap(h,config.touch/100)}).catch(soundError)
+    audio.unlock().then(()=>{if (id===generation) audio.tap(h,config.touch/100)})
+      .catch(error=>{if (id===generation) soundError(error)})
   }
 }
 
@@ -210,7 +224,7 @@ const prompts={
 function soundError(error) {
   console.error(error)
   stop()
-  notify('声音启动失败，请检查浏览器权限后重试。')
+  notify('声音未启动，请再点一次试听，或用系统浏览器打开。')
 }
 async function launch(preview=false,first=0) {
   if (starting) return
@@ -298,11 +312,23 @@ function finish(session) {
     next:$('next').disabled?null:()=>step(1)})
 }
 
-$('preview').onclick=()=>run ? stop() : launch(true)
+$('preview').onclick=()=>{
+  if (run) return stop()
+  if (previewMuted()) {
+    config.click=volumes.click
+    config.guide=volumes.guide
+    if (!config.touch) config.touch=volumes.touch
+    save('preferences',config)
+  }
+  launch(true)
+}
 $('start').onclick=()=>{
   if (run?.preview) stop()
   if (playback) pause()
-  else launch(false,run?resumePass:0)
+  else {
+    if (previewMuted() && !run) notify('示范和节拍器都已静音，可在设置中恢复音量。')
+    launch(false,run?resumePass:0)
+  }
 }
 $('course').onclick=()=>{
   stop()
@@ -343,7 +369,7 @@ $('method').onclick=()=>{
 }
 $('settings').onclick=()=>{
   stop()
-  settings(audio,config,()=>{save('preferences',config);refresh()})
+  settings(audio,config,volumes,()=>{save('preferences',config);refresh()})
 }
 $('how').onclick=guide
 $('history').onclick=()=>{

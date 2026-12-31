@@ -1,6 +1,7 @@
 import { icon } from './icons.js'
 import { lessons } from './lessons.js'
 import { notation } from './notation.js'
+import { lastMatching } from './practice-engine.js'
 
 export const $ = id=>document.getElementById(id)
 export const setButton = (id,symbol,label)=>{$(id).innerHTML=icon(symbol)+label}
@@ -62,11 +63,13 @@ export function guide() {
   $('understood').onclick=close
 }
 
-export function settings(audio,opts,apply) {
+export function settings(audio,opts,volumes,apply) {
   let timer,token=0
   const sliders=[['click','节拍器'],['guide','节奏示范'],['voice','合成读音'],['touch','敲击反馈'],['offset','音画延迟']]
   const toggles=[['color','节奏色块'],['words','显示读音'],['finalClick','检验时保留节拍器']]
   const node=modal('练习设置',`
+    <div class="actions"><button class="primary" id="sound-test">测试声音</button><button class="outline" id="restore-audio">恢复默认音量</button></div>
+    <p>测试会以固定音量播放两声。若听不到，请调高媒体音量，检查静音模式和蓝牙耳机。</p>
     ${sliders.map(([k,label])=>`<label class="slider">${label}<input type="range" data-field="${k}" value="${opts[k]}"
        min="${k==='offset'?-350:0}" max="${k==='offset'?350:100}" step="${k==='offset'?5:1}"><output></output></label>`).join('')}
     <p>合成读音跟随示范和跟练。双手合练时只读上行。延迟为正时，画面和判定一起延后。</p>
@@ -91,12 +94,35 @@ export function settings(audio,opts,apply) {
     }
   }
   $('done').onclick=close
-  $('calibrate').onclick=async()=>{
+  $('restore-audio').onclick=()=>{
+    for (const [key,value] of Object.entries(volumes)) {
+      const input=node.querySelector('[data-field='+key+']')
+      input.value=value
+      input.oninput()
+    }
+    notify('已恢复默认音量')
+  }
+  async function prepareSound() {
     const current=++token
-    try {await audio.unlock()} catch {notify('无法启动声音');return}
+    try {await audio.unlock()} catch {
+      if (current===token) notify('无法启动声音，请重试或用系统浏览器打开。')
+      return
+    }
     if (current!==token) return
     audio.stop()
     clearTimeout(timer)
+    return true
+  }
+  $('sound-test').onclick=async()=>{
+    if (!await prepareSound()) return
+    $('calibration').hidden=true
+    $('calibrate').textContent='跟拍校准'
+    const start=audio.now+.06
+    audio.guide(start,.32,0,.8)
+    audio.guide(start+.45,.32,1,.8)
+  }
+  $('calibrate').onclick=async()=>{
+    if (!await prepareSound()) return
     $('calibration').hidden=false
     $('calibrate').textContent='重新校准'
     const pad=$('cal-pad')
@@ -156,7 +182,7 @@ function differences(round,bar,score,dual) {
   const errors=round.results.filter(r=>r.bar===bar && r.kind!=='perfect')
   if (!errors.length) return '<small>本小节全部准确</small>'
   return errors.map(r=>{
-    const beat=score.beats.findLast(b=>b.bar===bar && b.time<=Math.max(0,r.time))?.beat ?? 0
+    const beat=lastMatching(score.beats,b=>b.bar===bar && b.time<=Math.max(0,r.time))?.beat ?? 0
     const timing=r.delta==null?'':' '+Math.round(Math.abs(r.delta)*1000)+' ms'
     const side=dual ? r.hand?'右手 · ':'左手 · ' : ''
     const start=score.beats.find(b=>b.beat===beat && b.bar===bar)

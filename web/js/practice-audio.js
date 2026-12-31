@@ -95,8 +95,15 @@ export class PracticeAudio {
   #voices = new Set();
 
   get now() { return this.#ctx?.currentTime ?? 0; }
+  get ready() { return this.#ctx?.state === 'running' && !!this.#kit; }
 
   async unlock() {
+    if (this.ready) return;
+    // Request the media route before opening Web Audio on supporting phones.
+    try {
+      const session = window.navigator?.audioSession;
+      if (session && session.type !== 'playback') session.type = 'playback';
+    } catch { /* Embedded browsers can expose a read-only session. */ }
     if (!this.#ctx || this.#ctx.state === 'closed') {
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) throw new Error('浏览器不支持 Web Audio');
@@ -106,14 +113,38 @@ export class PracticeAudio {
       this.#output.connect(ctx.destination);
       this.#kit = null;
       ctx.onstatechange = () => {
-        if (ctx !== this.#ctx || ctx.state === 'running') return;
+        // An initial suspended event is part of startup, not an interruption.
+        if (!this.#kit || ctx !== this.#ctx || ctx.state === 'running') return;
         this.stop();
         this.oninterrupt?.();
       };
     }
-    if (this.#ctx.state !== 'running') await this.#ctx.resume();
-    if (this.#ctx.state !== 'running') throw new Error('请轻触屏幕以启用音频');
-    this.#kit ??= makeKit(this.#ctx);
+    const ctx = this.#ctx;
+    if (ctx.state !== 'running') {
+      // A blocked resume can stay pending indefinitely. Let the next user
+      // gesture start a fresh context, without replaying the first gesture.
+      let timer;
+      try {
+        await Promise.race([
+          ctx.resume(),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('音频启动超时')), 2000);
+          })
+        ]);
+        if (ctx !== this.#ctx || ctx.state !== 'running') throw new Error('音频未能启动');
+      } catch (error) {
+        if (ctx === this.#ctx) {
+          this.#ctx = null;
+          this.#kit = null;
+          ctx.onstatechange = null;
+          ctx.close?.().catch(() => {});
+        }
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    if (!this.#kit) this.#kit = makeKit(ctx);
   }
 
   click(at, accent, gain = 1) {
@@ -131,7 +162,7 @@ export class PracticeAudio {
   speak(at, syllable, duration, gain = 1) {
     const key = String(syllable).trim().toLowerCase().split(/[-· ]/)[0];
     const words = this.#kit?.words;
-    if (words && Object.hasOwn(words, key)) this.#play(words[key], at, gain, duration);
+    if (words && Object.prototype.hasOwnProperty.call(words, key)) this.#play(words[key], at, gain, duration);
   }
 
   #play(buffer, at, gain, duration = buffer?.duration, sustain = false) {
