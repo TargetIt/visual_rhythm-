@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PracticeAudio } from '../web/js/practice-audio.js';
+
+// Record the actual Web Audio commands without a device, wall clock or timers.
+function fixture(t) {
+  const sources = [];
+  let ctx;
+  class Context {
+    state = 'suspended';
+    currentTime = 5;
+    sampleRate = 44100;
+    constructor() { ctx = this; }
+    async resume() { this.state = 'running'; }
+    createWaveShaper() { return { connect() {} }; }
+    createBuffer(_, size, rate) {
+      const data = new Float32Array(size);
+      return { duration: size / rate, getChannelData: () => data };
+    }
+    createGain() {
+      return {
+        connect() {}, disconnect() {},
+        gain: {
+          setValueAtTime(value) { this.value = value; },
+          linearRampToValueAtTime(value, at) { this.release = [value, at]; }
+        }
+      };
+    }
+    createBufferSource() {
+      const source = {
+        connect(level) { this.level = level; },
+        disconnect() { this.disconnected = true; },
+        start(time) { this.startTime = time; },
+        stop(time = 0) { this.stopTime = time; }
+      };
+      sources.push(source);
+      return source;
+    }
+  }
+  globalThis.window = { AudioContext: Context };
+  t.after(() => { delete globalThis.window; });
+  return { audio: new PracticeAudio(), sources, get ctx() { return ctx; } };
+}
+
+test('practice cues share a clock and respect hand, beat, syllable and mute', async t => {
+  const { audio, sources } = fixture(t);
+  audio.tap(0);
+  await audio.unlock();
+  assert.equal(audio.now, 5);
+  audio.click(6, false, 0);
+  audio.speak(6, 'Shh', .5);
+  audio.guide(6, 0, 0);
+  assert.equal(sources.length, 0);
+  audio.tap(0, .6);
+  audio.tap(1, .5, 6);
+  audio.click(6, false);
+  audio.click(6, true);
+  for (const name of ['Ta', 'Ti', 'Ki', 'To-e']) audio.speak(6, name, .08);
+  assert.equal(sources.length, 8);
+  assert.equal(sources[0].startTime, 5);
+  assert.equal(sources[0].level.gain.value, .6);
+  assert.ok(sources.slice(1).every(s => s.startTime === 6));
+  assert.ok(sources.slice(4).every(s => s.stopTime === 6.08));
+  assert.equal(new Set(sources.map(s => s.buffer)).size, sources.length);
+  for (const s of sources) {
+    const samples = s.buffer.getChannelData(0);
+    assert.ok(samples.every(x => Math.abs(x) <= 1));
+    assert.ok(samples.some(x => Math.abs(x) > .2));
+  }
+});
+
+test('short and sustained notes end by the rest, interruption cancels queued sources', async t => {
+  const testAudio = fixture(t);
+  const { audio, sources } = testAudio;
+  await audio.unlock();
+  audio.guide(5, 2.5, 0);
+  audio.guide(5, .125, 1);
+  audio.click(8, true);
+  assert.ok(sources[0].loop && sources[0].loopEnd <= sources[0].buffer.duration);
+  assert.deepEqual(sources[0].level.gain.release, [0, 7.5]);
+  assert.deepEqual(sources[1].level.gain.release, [0, 5.125]);
+  assert.notEqual(sources[0].buffer, sources[1].buffer);
+  sources[1].onended();
+  let interrupted = false;
+  audio.oninterrupt = () => { interrupted = true; };
+  testAudio.ctx.state = 'interrupted';
+  testAudio.ctx.onstatechange();
+  assert.ok(interrupted);
+  assert.deepEqual(sources.map(s => s.stopTime), [0, 5.125, 0]);
+  assert.ok(sources.every(s => s.disconnected));
+  audio.stop();
+  await audio.unlock();
+  audio.tap(0);
+  assert.equal(sources.length, 4);
+});

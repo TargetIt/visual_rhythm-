@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0c18">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="节奏街机">
+  <meta name="description" content="四轨街机节奏游戏。挑选一段节奏，戴上耳机，跟着鼓点敲击。支持多指触控、键盘和自制谱面。">
+  <title>Visual Rhythm · 节奏街机</title>
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <main id="lobby">
+    <header class="hero">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div class="shell foreground">
+        <nav aria-label="游戏菜单">
+          <a class="brand" href="./"><span aria-hidden="true">←</span> 节奏练习</a>
+          <div class="tools">
+            <button id="how" aria-label="玩法说明" title="玩法说明"><i data-icon="help"></i></button>
+            <button id="records" aria-label="成绩记录" title="成绩记录"><i data-icon="cup"></i></button>
+            <button id="settings" aria-label="设置" title="设置"><i data-icon="gear"></i></button>
+          </div>
+        </nav>
+        <h1><img src="./logo.svg" alt="Visual Rhythm"></h1>
+      </div>
+    </header>
+    <div class="shell console">
+      <section>
+        <div class="section-head">
+          <h2><i data-icon="wave"></i>选择节奏</h2>
+          <button id="compose" class="subtle"><i data-icon="plus"></i>自制谱面</button>
+        </div>
+        <div id="songs" role="group" aria-label="节奏列表"><p class="loading">正在加载节奏…</p></div>
+      </section>
+      <section class="options">
+        <div class="section-head">
+          <h2><i data-icon="sliders"></i>演奏设置</h2>
+          <button id="reset" class="quiet"><i data-icon="undo"></i>重置</button>
+        </div>
+        <div class="panel">
+          <div class="tempo">
+            <div class="line">
+              <label for="bpm">节奏速度</label>
+              <div class="reading"><output for="bpm" id="speed">118</output> BPM</div>
+            </div>
+            <div class="adjust">
+              <button id="slower" aria-label="减慢速度"><i data-icon="minus"></i></button>
+              <input id="bpm" type="range" min="50" max="200" value="118">
+              <button id="faster" aria-label="加快速度"><i data-icon="plus"></i></button>
+            </div>
+          </div>
+          <div class="timbre">
+            <span>鼓组音色</span>
+            <div class="kits" role="group" aria-label="鼓组音色">
+              <button data-kit="studio" aria-pressed="true"><i data-icon="drum"></i>经典</button>
+              <button data-kit="electro" aria-pressed="false"><i data-icon="bolt"></i>电子</button>
+              <button data-kit="pixel" aria-pressed="false"><i data-icon="alien"></i>像素</button>
+            </div>
+          </div>
+          <div class="sequencer">
+            <div class="line"><span>节奏预览</span><small id="meter">4/4</small></div>
+            <div id="grid" aria-hidden="true"></div>
+          </div>
+          <div class="actions">
+            <button id="preview" class="secondary" disabled><i data-icon="headphones"></i>试听</button>
+            <button id="start" class="primary" disabled><i data-icon="play"></i>开始游戏</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <section id="game" hidden aria-label="演奏">
+    <div class="stage">
+      <div class="hud">
+        <button id="pause" aria-label="暂停"><i data-icon="pause"></i></button>
+        <div class="headline"><h2 id="game-title"></h2><small id="game-bpm"></small></div>
+        <div class="points"><small>SCORE</small><output id="score">000000</output></div>
+      </div>
+      <div class="progress"><div id="elapsed"></div></div>
+      <canvas id="lanes" aria-label="四轨下落音符"></canvas>
+      <div id="pads" aria-label="打击区"></div>
+    </div>
+  </section>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="modal-top"><h2 id="modal-title"></h2><button aria-label="关闭" id="close"><i data-icon="x"></i></button></div>
+    <div id="body"></div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+  <noscript>请启用 JavaScript 后打开游戏。</noscript>
+</body>
+</html>
