@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 574 231">
+  <defs>
+    <path id="V" d="M0 0h31v58h9v-10h9V0h30v59H69v11H59v10H49v10H19V79H9V68H0Z"/>
+    <path id="I" d="M0 0h30v90H0Z"/>
+    <path id="S" d="M10 0h66v21H29v12h39v9h10v38H68v10H0V68h49V56H10v-9H0V10h10Z"/>
+    <path id="U" d="M0 0h30v67h20V0h30v80H70v10H10V80H0Z"/>
+    <path id="A" fill-rule="evenodd" d="M0 90V20h10V10h10V0h60v90H50V69H30v21Zm30-43h20V23H40v9H30Z"/>
+    <path id="L" d="M0 0h31v66h44v24H0Z"/>
+    <path id="R" fill-rule="evenodd" d="M0 0h70v9h10v40H69v10h10v31H49V67h-9V57H30v33H0Zm30 36h20V22H30Z"/>
+    <path id="H" d="M0 0h30v33h20V0h30v90H50V56H30v34H0Z"/>
+    <path id="Y" d="M0 0h30v31h19V0h30v41H69v10H59v9H54v30H24V60h-4v-9H10V41H0Z"/>
+    <path id="T" d="M0 0h78v24H54v66H24V24H0Z"/>
+    <path id="M" d="M0 0h32v11h9v12h10V11h9V0h32v90H65V44h-9v13H37V44H27v46H0Z"/>
+    <g id="first" transform="translate(6 0) scale(1.04 1)">
+      <use xlink:href="#V"/><use xlink:href="#I" x="86"/><use xlink:href="#S" x="123"/>
+      <use xlink:href="#U" x="208"/><use xlink:href="#A" x="295"/><use xlink:href="#L" x="382"/>
+    </g>
+    <g id="second" transform="translate(5 101)">
+      <use xlink:href="#R"/><use xlink:href="#H" x="87"/><use xlink:href="#Y" x="174"/>
+      <use xlink:href="#T" x="260"/><use xlink:href="#H" x="345"/><use xlink:href="#M" x="432"/>
+    </g>
+    <g id="text"><use xlink:href="#first"/><use xlink:href="#second"/></g>
+    <path id="spark" d="M-20-4h11v-6h5v-11h8v11h5v6h11v8H9v6H4v11h-8V10h-5V4h-11Z"/>
+  </defs>
+  <g transform="translate(42 10) skewX(-10)">
+    <use xlink:href="#text" stroke="#181031" stroke-width="12" fill="#181031" y="12"/>
+    <use xlink:href="#text" stroke="#181031" stroke-width="12" fill="#181031"/>
+    <use xlink:href="#first" fill="#ab7bfd" y="8"/>
+    <use xlink:href="#second" fill="#2477a6" y="8"/>
+    <use xlink:href="#first" fill="#fffcf1"/>
+    <use xlink:href="#second" fill="#66ffdb"/>
+  </g>
+  <use xlink:href="#spark" fill="#ffdf78" x="529" y="40"/>
+  <use xlink:href="#spark" fill="#fff" transform="translate(553 79) scale(.45)"/>
+</svg>
