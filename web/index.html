@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f5f6fb">
+  <meta name="theme-color" content="#080e23">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="节奏练习">
   <meta name="description" content="在跟拍和多轨下落间切换，单指轻敲或双手合练。15 课涵盖基础节奏、双手协调和陕北说书三弦专项。">
@@ -15,51 +15,51 @@
   <script type="module" src="./js/practice.js"></script>
 </head>
 <body>
-  <header class="topbar"><div class="wrap">
-    <h1><img width="36" height="36" src="./mark.svg" alt="">节奏练习</h1>
-    <div id="play-switch" role="group" aria-label="选择玩法">
-      <button data-play="tap" aria-pressed="true"><i data-icon="finger"></i>跟拍</button>
-      <button data-play="fall" aria-pressed="false"><i data-icon="fall"></i>下落</button>
+  <main class="workspace" aria-label="节奏练习">
+    <header class="topbar">
+      <button id="course" aria-label="切换课程">
+        <i class="equalizer" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i>
+        <span><strong><span id="course-title"></span><i data-icon="down"></i></strong><small id="summary"></small></span>
+      </button>
+      <button id="quick-group" class="round" aria-label="选择练习组"><i data-icon="playlist"></i></button>
+      <button id="settings" class="round" aria-label="练习设置" aria-haspopup="dialog"><i data-icon="gear"></i></button>
+    </header>
+    <div class="in-game">
+      <div class="fall-hud">
+        <span><i data-icon="bolt"></i><b id="combo">0</b> 连击</span>
+        <div class="status">
+          <div id="judgment" aria-hidden="true" hidden></div>
+          <span id="fall-pass"></span>
+        </div>
+        <span>命中 <b id="hits">0</b></span>
+      </div>
+      <div id="stages"></div>
+      <div id="progress"><div></div></div>
     </div>
-    <nav aria-label="主菜单">
-      <button id="history" aria-label="练习记录"><i data-icon="history"></i><span>练习记录</span></button>
-      <button id="settings" aria-label="练习设置"><i data-icon="sliders"></i><span>设置</span></button>
-      <a href="./arcade.html" aria-label="街机模式"><i data-icon="console"></i><span>街机模式</span></a>
-    </nav>
-  </div></header>
-  <main class="wrap">
-    <aside class="panel" id="directory" aria-label="课程目录">
-      <div class="directory-title"><h2><i data-icon="book"></i>课程目录</h2><span id="lesson-count"></span></div>
-      <div id="lessons" class="listing"></div>
-    </aside>
-    <section class="panel workspace" aria-label="节奏练习台">
-      <div class="lesson-bar">
-        <div class="heading">
-          <button id="course" aria-label="切换课程"><span id="course-id"></span><span id="course-title"></span><i data-icon="down"></i></button>
-          <div class="meter-line"><span id="meter"></span><span id="purpose"></span></div>
-        </div>
-        <button id="how" class="round" aria-label="练习说明"><i data-icon="help"></i></button>
+    <div id="scenery" aria-hidden="true"></div>
+    <section id="fall-board" hidden aria-label="下落练习区">
+      <div id="highway">
+        <canvas id="fall-canvas" aria-label="音符到达白线时按对应的键"></canvas>
       </div>
-      <div class="exercise-row">
-        <div class="selector">
-          <button id="previous" aria-label="上一组"><i data-icon="left"></i></button>
-          <button id="exercise" aria-label="选择练习组"><span id="exercise-label"></span><i data-icon="down"></i></button>
-          <button id="next" aria-label="下一组"><i data-icon="right"></i></button>
-        </div>
-        <div id="part-controls" hidden></div>
-        <div class="tempo">
-          <button id="slower" aria-label="减速 5 BPM"><i data-icon="minus"></i></button>
-          <button id="tempo" aria-label="调节速度"><b id="bpm"></b> BPM</button>
-          <button id="faster" aria-label="加速 5 BPM"><i data-icon="plus"></i></button>
-        </div>
-      </div>
-      <section id="score" aria-label="当前谱面">
-        <div id="notation"></div>
-        <div id="ahead" hidden></div>
-      </section>
-      <div class="cue">
-        <button id="method" aria-label="切换练习模式"><i data-icon="repeat"></i><span></span><i data-icon="down"></i></button>
-        <div id="stages"></div>
+    </section>
+    <section id="score" aria-label="当前谱面">
+      <div id="notation"></div>
+      <div id="ahead" hidden></div>
+    </section>
+    <div id="feedback" role="status"></div>
+    <div class="transport">
+      <strong id="pause-title">已暂停</strong>
+      <button class="outline" id="preview" aria-label="试听"><i data-icon="headphones"></i>试听</button>
+      <button class="primary" id="start" aria-label="开始挑战"><i data-icon="play"></i>开始挑战</button>
+    </div>
+    <div id="pads"></div>
+  </main>
+  <dialog id="options" aria-labelledby="options-title">
+    <div class="modal-top"><h2 id="options-title">练习设置</h2><button class="round" id="hide-options" aria-label="关闭设置"><i data-icon="x"></i></button></div>
+    <div class="preferences">
+      <div id="play-switch" role="group" aria-label="选择玩法">
+        <button data-play="fall" aria-pressed="true"><i data-icon="fall"></i>下落</button>
+        <button data-play="tap" aria-pressed="false"><i data-icon="finger"></i>跟拍</button>
       </div>
       <div id="lane-choices" hidden role="group" aria-label="下落轨道">
         <button data-lanes="0" aria-label="自动渐进">自动</button>
@@ -68,26 +68,30 @@
         <button data-lanes="3">3 轨</button>
         <button data-lanes="4">4 轨</button>
       </div>
-      <section id="fall-board" hidden aria-label="下落练习区">
-        <div class="fall-hud">
-          <span><i data-icon="bolt"></i>连击 <b id="combo">0</b></span>
-          <span id="fall-pass"></span>
-          <span>命中 <b id="hits">0</b></span>
+      <button id="method" aria-label="切换练习模式"><i data-icon="repeat"></i><span></span><i data-icon="down"></i></button>
+      <div id="part-controls" hidden></div>
+      <div class="exercise-row">
+        <div class="selector">
+          <button id="previous" aria-label="上一组"><i data-icon="left"></i></button>
+          <button id="exercise" aria-label="选择练习组"><span id="exercise-label"></span><i data-icon="down"></i></button>
+          <button id="next" aria-label="下一组"><i data-icon="right"></i></button>
         </div>
-        <div id="fall-progress"><div></div></div>
-        <div id="highway">
-          <canvas id="fall-canvas" aria-label="音符到达白线时按对应的键"></canvas>
+        <div class="tempo">
+          <button id="slower" aria-label="减速 5 BPM"><i data-icon="minus"></i></button>
+          <button id="tempo" aria-label="调节速度"><b id="bpm"></b> BPM</button>
+          <button id="faster" aria-label="加速 5 BPM"><i data-icon="plus"></i></button>
         </div>
-        <div id="judgment" aria-hidden="true" hidden></div>
-      </section>
-      <div id="pads"></div>
-      <div id="feedback" role="status"></div>
-      <div class="actions">
-        <button class="outline" id="preview"><i data-icon="headphones"></i>试听</button>
-        <button class="primary" id="start"><i data-icon="play"></i>开始练习</button>
       </div>
-    </section>
-  </main>
+      <div class="meter-line"><span id="course-id"></span> · <span id="meter"></span> · <span id="purpose"></span></div>
+      <nav aria-label="更多设置">
+        <button id="how"><i data-icon="help"></i>练习说明<i data-icon="right"></i></button>
+        <button id="sound"><i data-icon="sliders"></i>音色与音量<i data-icon="right"></i></button>
+        <button id="history"><i data-icon="history"></i>练习记录<i data-icon="right"></i></button>
+        <a href="./arcade.html"><i data-icon="console"></i>街机模式<i data-icon="right"></i></a>
+      </nav>
+    </div>
+    <button id="apply" class="primary">完成</button>
+  </dialog>
   <dialog aria-labelledby="panel-title" id="modal">
     <div class="modal-top"><h2 id="panel-title"></h2><button class="round" id="dismiss" aria-label="关闭"><i data-icon="x"></i></button></div>
     <div id="content"></div>

@@ -5,19 +5,22 @@ import { notation, highlight } from './notation.js'
 import { PracticeAudio } from './practice-audio.js'
 import { Session, modes } from './session.js'
 import { LaneSession, laneKeys } from './lane-session.js'
+import { paintLandscape } from './landscape.js'
 import { LaneStage } from './lane-stage.js'
 import { review, settings, guide, history, modal, close, read, save, notify, $, setButton } from './practice-panels.js'
 
 initIcons()
+const paintSky=paintLandscape($('scenery'))
+const progress=$('progress').firstElementChild
 const audio = new PracticeAudio()
 const volumes = {guide:75,click:56,voice:0,touch:82}
 const config = {...volumes,offset:0,words:true,color:true,finalClick:false,...read('preferences',{})}
 const previewMuted = ()=>!config.guide && !config.click && !config.voice
 const saved = read('last',{})
 const params=new URLSearchParams(location.search)
-let falling=(params.get('play') || saved.play)==='fall'
+let falling=(params.get('play') || saved.play || 'fall')==='fall'
 const initialLanes=params.has('lanes') ? Number(params.get('lanes')) : saved.lanes
-let lanes=[0,1,2,3,4].includes(initialLanes) ? initialLanes : 0
+let lanes=[0,1,2,3,4].includes(initialLanes) ? initialLanes : 4
 let board
 const best = read('best',{})
 const modeNames = {progressive:'四遍渐进',guided:'连续跟练',solo:'自主练习'}
@@ -67,8 +70,7 @@ function populate(node) {
     const item=e.target.closest('[data-course]')
     if (item) choose(+item.dataset.course,0)
   }
-  const item = node.querySelector('[aria-pressed=true]')
-  if (node.clientHeight) node.scrollTop = item.offsetTop - node.clientHeight/2 + item.offsetHeight/2
+  node.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'})
 }
 function choose(number,i,speed) {
   close()
@@ -81,7 +83,6 @@ function choose(number,i,speed) {
   hand=-1
   focus=-1
   bpm=Number.isFinite(speed) ? clampBpm(speed) : normal()
-  populate($('lessons'))
   $('course-id').textContent='第 '+pad(lesson.id)+' 课'
   $('course-title').textContent=lesson.title
   $('exercise-label').textContent=`第 ${index+1} / ${lesson.exercises.length} 组`
@@ -109,12 +110,16 @@ function refresh() {
   for (const btn of document.querySelectorAll('[data-play]')) {
     btn.setAttribute('aria-pressed',btn.dataset.play===(falling?'fall':'tap'))
   }
-  $('score').hidden=document.querySelector('.cue').hidden=falling
+  $('score').hidden=$('method').hidden=falling
   $('lane-choices').hidden=$('fall-board').hidden=!falling
   for (const btn of $('lane-choices').children) {
     btn.setAttribute('aria-pressed',+btn.dataset.lanes===laneCount())
     btn.disabled=dual() && hand<0 && btn.dataset.lanes==='1'
   }
+  const play=falling ? (laneCount()?laneCount()+' 轨':'自动加轨') : '跟拍'
+  const part=focus>=0 ? '第 '+(focus+1)+' 小节' : hand<0?'第 '+(index+1)+' 组':hand?'右手':'左手'
+  $('summary').textContent=[part,bpm+' BPM',play].join('  ·  ')
+  $('course').setAttribute('aria-label','切换课程，当前为'+lesson.title+'，'+$('summary').textContent)
   $('bpm').textContent=bpm
   $('slower').disabled=bpm<=40
   $('faster').disabled=bpm>=180
@@ -209,27 +214,19 @@ function padText(label) {
     el.querySelector('strong').textContent=label || (dual()?(h?'右手':'左手'):lesson.tone==='sanxian'?'跟弦打拍':'轻触打拍')
   }
 }
-function lockControls(locked) {
-  document.querySelector('.exercise-row').inert=locked
-  $('part-controls').inert=locked
-  $('method').disabled=$('how').disabled=locked
-  $('lane-choices').inert=locked
-  for (const btn of $('play-switch').children) btn.disabled=locked
-}
 function resetScreen() {
+  document.body.classList.remove('busy','paused','listening')
+  paintSky()
   renderScore(0)
   pads()
   stages()
   const tip=laneCount()?'音符到白线时，按下对应的键。':'自动逐遍加轨。音符到白线时按对应键。'
-  signal(focus>=0 ? '只练当前小节，点上方 × 返回整组。' : falling?tip:exercise.tip)
+  signal(focus>=0 ? '只练当前小节，点设置中的 × 返回整组。' : falling?tip:exercise.tip)
   setButton('preview','headphones',previewMuted()?'开启声音':'试听')
   setButton('start','play',falling?'开始挑战':'开始练习')
-  document.body.classList.remove('busy','paused')
-  lockControls(false)
 }
 function signal(text) {
-  $('feedback').innerHTML=icon('bulb')+'<span></span>'
-  $('feedback').lastElementChild.textContent=text
+  $('feedback').textContent=text
 }
 function stop() {
   generation++
@@ -290,7 +287,7 @@ async function launch(preview=false,first=0) {
     : new Session(score,config,preview?'preview':mode,hand)
   document.body.classList.add('busy')
   document.body.classList.remove('paused')
-  lockControls(true)
+  document.body.classList.toggle('listening',preview)
   try {
     await audio.unlock()
     if (token!==generation) return
@@ -330,6 +327,7 @@ function drawLanes(time) {
 }
 function draw() {
   const time=playback.clock()
+  progress.style.transform='scaleX('+Math.min(1,Math.max(0,time/run.duration))+')'
   if (time>=(run.finishAt ?? run.duration)+Math.max(0,-config.offset/1000)) {
     const completed=run
     stop()
@@ -374,7 +372,7 @@ function pause() {
   playback.cancel()
   playback=null
   document.body.classList.add('paused')
-  if (falling) board.banner('已暂停','white',true)
+  if (falling) board.banner('')
   signal('已暂停。继续时会从这一遍的开头开始。')
   padText('已暂停')
   setButton('start','play','继续练习')
@@ -390,7 +388,6 @@ function finish(session) {
   if (focus<0 && hand===-1) {
     best[key()]=Math.max(best[key()]||0,accuracy)
     save('best',best)
-    populate($('lessons'))
   }
   review({session,rounds,accuracy,focus,audio,config,
     retry(bar,slower) {
@@ -414,14 +411,12 @@ $('play-switch').onclick=e=>{
   const button=e.target.closest('[data-play]')
   if (!button || run) return
   falling=button.dataset.play==='fall'
-  populate($('lessons'))
   refresh()
 }
 $('lane-choices').onclick=e=>{
   const button=e.target.closest('[data-lanes]')
   if (!button || run || button.disabled) return
   lanes=+button.dataset.lanes
-  populate($('lessons'))
   refresh()
 }
 $('preview').onclick=()=>{
@@ -444,12 +439,12 @@ $('start').onclick=()=>{
 }
 $('course').onclick=()=>{
   stop()
-  const node=modal('课程目录','<div class="listing dialog-list"></div>').firstElementChild
+  const node=modal('课程目录 · '+lessons.length+' 课','<div class="listing dialog-list"></div>').firstElementChild
   populate(node)
 }
 $('previous').onclick=()=>step(-1)
 $('next').onclick=()=>step(1)
-$('exercise').onclick=()=>{
+$('quick-group').onclick=$('exercise').onclick=()=>{
   stop()
   const content=modal('选择练习组',`<div class="choices">${lesson.exercises.map((ex,i)=>
     `<button data-choice="${i}" aria-pressed="${i===index}"><b>${pad(i+1)}</b><span>${ex.title}</span><small>${key(lesson,i) in best?best[key(lesson,i)]+'%':(ex.bpm||lesson.bpm)+' BPM'}</small></button>`).join('')}</div>`)
@@ -479,18 +474,21 @@ $('method').onclick=()=>{
     if (button) { mode=button.dataset.mode;close();refresh() }
   }
 }
-$('settings').onclick=()=>{
-  stop()
+const options=$('options')
+$('settings').onclick=()=>options.showModal()
+$('apply').onclick=$('hide-options').onclick=()=>options.close()
+$('sound').onclick=()=>{
   settings(audio,config,volumes,()=>{
     config[toneKey()]=audio.tone
     save('preferences',config)
     refresh()
   })
 }
-$('how').onclick=()=>guide(lesson,falling)
+$('how').onclick=()=>guide(lesson,falling,exercise.tip)
 $('history').onclick=()=>{
   stop()
   history(entry=>{
+    options.close()
     falling=entry.play==='fall'
     if (falling) lanes=entry.lanes
     choose(entry.lesson,entry.index,entry.bpm)
@@ -501,7 +499,7 @@ $('history').onclick=()=>{
   })
 }
 document.addEventListener('keydown',e=>{
-  if ($('modal').open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (options.open || $('modal').open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.code==='Escape' && run) {pause();return}
   if (e.code==='Space' && e.target.matches('button:focus-visible') && !run && !e.target.closest('#pads')) return
   if (falling) {
@@ -523,7 +521,6 @@ function interrupt() {
 audio.oninterrupt=interrupt
 document.addEventListener('visibilitychange',()=>{if (document.hidden) interrupt()})
 window.addEventListener('pagehide',interrupt)
-$('lesson-count').textContent=lessons.length+' 课'
 const linkedLesson=lessons.find(l=>l.id===Number(params.get('lesson')))
 const linkedIndex=Number(params.get('group'))-1
 if (linkedLesson?.exercises[linkedIndex]) choose(linkedLesson.id,linkedIndex)

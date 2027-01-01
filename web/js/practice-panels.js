@@ -5,13 +5,16 @@ import { lastMatching } from './practice-engine.js'
 import { guideTones } from './practice-audio.js'
 
 export const $ = id=>document.getElementById(id)
-export const setButton = (id,symbol,label)=>{$(id).innerHTML=icon(symbol)+label}
+export function setButton(id,symbol,label) {
+  $(id).innerHTML=icon(symbol)+'<span>'+label+'</span>'
+  $(id).setAttribute('aria-label',label)
+}
 const dialog=$('modal')
 let cleanup, noticeTimer
 export function notify(message) {
   const box=$('toast')
   box.textContent=message
-  const parent=dialog.open ? dialog : document.body
+  const parent=dialog.open ? dialog : $('options').open ? $('options') : document.body
   parent.append(box)
   box.hidden=false
   clearTimeout(noticeTimer)
@@ -44,13 +47,17 @@ export function modal(title,html,release) {
 }
 $('dismiss').onclick=close
 dialog.oncancel=e=>{e.preventDefault();close()}
-dialog.onclick=e=>{
-  if (e.target!==dialog) return
-  const box=dialog.getBoundingClientRect()
-  if (e.clientX<box.left || e.clientY<box.top || e.clientX>box.right || e.clientY>box.bottom) close()
+for (const panel of [dialog,$('options')]) {
+  panel.onclick=e=>{
+    if (e.target!==panel) return
+    const {left,top,right,bottom}=panel.getBoundingClientRect()
+    if (e.clientX>=left && e.clientY>=top && e.clientX<=right && e.clientY<=bottom) return
+    if (panel===dialog) close()
+    else panel.close()
+  }
 }
 
-export function guide(lesson,falling) {
+export function guide(lesson,falling,tip) {
   const fallingHelp=`
     <h3>音符落到白线时按键</h3>
     <p>先点试听看一遍，再开始挑战。每个音符按一下对应的键，长音不用按住。空拍不按，两个音同时到线就双指齐按。也可以直接点轨道。</p>
@@ -58,8 +65,9 @@ export function guide(lesson,falling) {
     <p>自动模式四个键保持原位，先练一个键，然后由中间两键扩到三轨、四轨。双手合练从两轨起步。选固定轨数时，连续练四遍。</p>
     <p>竖握手机，左拇指管左边两键，右拇指管右边两键。电脑按数字键 1–4，也可按四轨 D F J K、三轨 D F J、双轨 F J 或单轨空格。</p>
     <h3>练准再加速</h3>
-    <p>同轨偏差 50 毫秒内得满分，120 毫秒内得半分。漏按、多按会断连。错轨会记为多按，原音符仍可补按。点 BPM 调速，结束后可选错拍小节慢练。</p>`
+    <p>同轨偏差 50 毫秒内得满分，120 毫秒内得半分。漏按、多按会断连。错轨会记为多按，原音符仍可补按。点右上角设置里的 BPM 调速，结束后可选错拍小节慢练。要提前结束，先点右上角暂停，再选「结束」。</p>`
   modal('怎样练习',`
+    <h3>本组提示</h3><p>${tip}</p>
     ${lesson.tone==='sanxian'?`<h3>陕北说书 · 三弦</h3>
     <p>每小节数两拍，木板声帮你稳住速度。跟着弦声打拍，重拨、轻拨、闷音各敲一下，空拍不敲。手机只评落点时间。</p>
     <p>这是原创节奏练习，三弦音色由 Sound 生成。想单听弦声，可在设置里把节拍器调到零。</p>`:''}
@@ -70,7 +78,7 @@ export function guide(lesson,falling) {
     <p>电脑按空格键打拍。双手课左手读上行，右手读下行，分别按 F 和 J。手机可以同时触摸左右两区。</p>
     <h3>如何计分</h3>
     <p>偏差在 50 毫秒内得满分，120 毫秒内得半分。休止时要留空。漏敲和多敲都降低准确率，示范与试听不计分。每遍独立计分，再取平均。</p>
-    <p>点速度数字调整 BPM。蓝牙耳机有延迟时，在设置里跟拍校准。点课程标题换课，点组号挑选练习。</p>`}
+    <p>点右上角设置里的速度数字调整 BPM。蓝牙耳机有延迟时，在设置里跟拍校准。点课程标题换课，点歌单图标挑选练习。</p>`}
     <button class="primary wide" id="understood">知道了</button>`)
   $('understood').onclick=close
 }
@@ -79,7 +87,7 @@ export function settings(audio,opts,volumes,apply) {
   let timer,token=0
   const sliders=[['click','节拍器'],['guide','节奏示范'],['voice','合成读音'],['touch','敲击反馈'],['offset','音画延迟']]
   const toggles=[['color','节奏色块'],['words','显示读音'],['finalClick','检验时保留节拍器']]
-  const node=modal('练习设置',`
+  const node=modal('音色与音量',`
     <h3>示范音色</h3>
     <div id="tones" role="group" aria-label="示范音色，点选试听">
       ${Object.entries(guideTones).map(([id,label])=>`<button data-tone="${id}" aria-pressed="${audio.tone===id}">${label}</button>`).join('')}
