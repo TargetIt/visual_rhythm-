@@ -26,7 +26,7 @@ const best = read('best',{})
 const modeNames = {progressive:'四遍渐进',guided:'连续跟练',solo:'自主练习'}
 let mode = Object.prototype.hasOwnProperty.call(modeNames,saved.mode) ? saved.mode : 'progressive'
 let lesson, exercise, index, bpm, score, barIndex, hand=-1, focus=-1
-let run, playback, frame, lastPaint, starting=false, generation=0
+let run, playback, frame, lastPaint, starting=false, generation=0, resumePass=0
 const dual = ()=>exercise.bars[0].lines.length === 2
 const pad = n=>String(n).padStart(2,'0')
 const key = (l=lesson,i=index)=>{
@@ -288,13 +288,18 @@ async function launch(preview=false,first=0) {
   document.body.classList.add('busy')
   document.body.classList.remove('paused')
   document.body.classList.toggle('listening',preview)
+  resumePass=first
+  setButton('preview','stop',preview?'停止试听':'结束')
+  if (!preview) setButton('start','pause','暂停')
+  if (!audio.ready) {
+    if (falling) board.banner('准备中','white')
+    else padText('准备中')
+  }
   try {
     await audio.unlock()
     if (token!==generation) return
     playback=run.arm(audio,first)
     if (falling) board.start(run)
-    setButton('preview','stop',preview?'停止试听':'结束')
-    setButton('start',preview?'play':'pause',preview?(falling?'开始挑战':'开始练习'):'暂停')
     lastPaint=null
     draw()
   } catch(error) { if (token===generation) soundError(error) }
@@ -363,14 +368,19 @@ function draw() {
   frame=requestAnimationFrame(draw)
 }
 
-let resumePass=0
 function pause() {
-  if (starting || run?.preview) return stop()
-  if (!playback) return
-  resumePass=run.position(playback.clock()).pass
-  cancelAnimationFrame(frame)
-  playback.cancel()
-  playback=null
+  if (run?.preview) return stop()
+  if (starting) {
+    // A cold start may still be fetching the three sanxian samples. Keep
+    // the requested pass, but invalidate this launch before it can arm.
+    generation++
+    starting=false
+  } else if (playback) {
+    resumePass=run.position(playback.clock()).pass
+    cancelAnimationFrame(frame)
+    playback.cancel()
+    playback=null
+  } else return
   document.body.classList.add('paused')
   if (falling) board.banner('')
   signal('已暂停。继续时会从这一遍的开头开始。')
@@ -431,7 +441,7 @@ $('preview').onclick=()=>{
 }
 $('start').onclick=()=>{
   if (run?.preview) stop()
-  if (playback) pause()
+  if (starting || playback) pause()
   else {
     if (previewMuted() && !run) notify('示范和节拍器都已静音，可在设置中恢复音量。')
     launch(false,run?resumePass:0)
