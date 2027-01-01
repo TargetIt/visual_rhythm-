@@ -143,6 +143,11 @@ export function evaluate(score, taps) {
     });
   }
   results.sort(byTime);
+  return summarize(results);
+}
+
+// Reading and falling lanes use different matching rules but identical weights.
+export function summarize(results) {
   const counts = { perfect: 0, early: 0, late: 0, miss: 0, extra: 0 };
   for (const { kind } of results) counts[kind]++;
   // Extras count in the denominator. An entirely silent pass is correct when

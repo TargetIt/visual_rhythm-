@@ -1,4 +1,5 @@
 const paths = {
+  fall: 'M3 20h18M5 3v7m-2-2 2 2 2-2M12 6v10m-2-2 2 2 2-2M19 3v7m-2-2 2 2 2-2',
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
   down: 'M6 9l6 6 6-6',

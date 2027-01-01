@@ -4,6 +4,8 @@ import { makeScore } from './practice-engine.js'
 import { notation, highlight } from './notation.js'
 import { PracticeAudio } from './practice-audio.js'
 import { Session, modes } from './session.js'
+import { LaneSession, laneKeys } from './lane-session.js'
+import { LaneStage } from './lane-stage.js'
 import { review, settings, guide, history, modal, close, read, save, notify, $, setButton } from './practice-panels.js'
 
 initIcons()
@@ -12,6 +14,11 @@ const volumes = {guide:75,click:56,voice:0,touch:82}
 const config = {...volumes,offset:0,words:true,color:true,finalClick:false,...read('preferences',{})}
 const previewMuted = ()=>!config.guide && !config.click && !config.voice
 const saved = read('last',{})
+const params=new URLSearchParams(location.search)
+let falling=(params.get('play') || saved.play)==='fall'
+const initialLanes=params.has('lanes') ? Number(params.get('lanes')) : saved.lanes
+let lanes=[0,1,2,3,4].includes(initialLanes) ? initialLanes : 0
+let board
 const best = read('best',{})
 const modeNames = {progressive:'四遍渐进',guided:'连续跟练',solo:'自主练习'}
 let mode = Object.prototype.hasOwnProperty.call(modeNames,saved.mode) ? saved.mode : 'progressive'
@@ -19,10 +26,26 @@ let lesson, exercise, index, bpm, score, barIndex, hand=-1, focus=-1
 let run, playback, frame, lastPaint, starting=false, generation=0
 const dual = ()=>exercise.bars[0].lines.length === 2
 const pad = n=>String(n).padStart(2,'0')
-const key = (l=lesson,i=index)=>l.id+'-'+i
+const key = (l=lesson,i=index)=>{
+  const width=lanes===1 && l.exercises[i].bars[0].lines.length===2 ? 2 : lanes
+  return (falling?'fall-'+width+'-':'')+l.id+'-'+i
+}
 const normal = ()=>exercise.bpm || lesson.bpm
 const clampBpm = value=>Math.max(40,Math.min(180,Math.round(value)))
-const remember = ()=>save('last',{lesson:lesson.id,index,bpm,mode})
+function remember() {
+  const play=falling?'fall':'tap'
+  save('last',{lesson:lesson.id,index,bpm,mode,play,lanes})
+  if (location.protocol==='file:' || !location.search) return
+  const url=new URL(location.href)
+  for (const [name,value] of Object.entries({lesson:lesson.id,group:index+1,play,lanes})) {
+    if (url.searchParams.has(name)) url.searchParams.set(name,value)
+  }
+  if (url.href!==location.href) {
+    try { window.history.replaceState(null,'',url) }
+    catch { /* Some browsers rate-limit rapid changes to the address bar. */ }
+  }
+}
+const laneCount=()=>dual() && hand<0 && lanes===1 ? 2 : lanes
 const toneKey = ()=>lesson.tone ? lesson.tone+'Tone' : 'tone'
 
 function library() {
@@ -82,6 +105,16 @@ function step(direction) {
 
 function refresh() {
   score=makeScore(focus<0 ? exercise.bars : [exercise.bars[focus]],bpm)
+  document.body.classList.toggle('falling',falling)
+  for (const btn of document.querySelectorAll('[data-play]')) {
+    btn.setAttribute('aria-pressed',btn.dataset.play===(falling?'fall':'tap'))
+  }
+  $('score').hidden=document.querySelector('.cue').hidden=falling
+  $('lane-choices').hidden=$('fall-board').hidden=!falling
+  for (const btn of $('lane-choices').children) {
+    btn.setAttribute('aria-pressed',+btn.dataset.lanes===laneCount())
+    btn.disabled=dual() && hand<0 && btn.dataset.lanes==='1'
+  }
   $('bpm').textContent=bpm
   $('slower').disabled=bpm<=40
   $('faster').disabled=bpm>=180
@@ -138,12 +171,16 @@ function waves() {
     `<path d="M${i*7+3} ${32-h/2}v${h}" />`).join('')}</svg>`
 }
 function pads() {
-  $('pads').innerHTML=(dual()?[0,1]:[0]).map(h=>`
+  if (falling) {
+    if (!board) board=new LaneStage()
+    board.set(new LaneSession(score,config,hand,laneCount()))
+  } else $('pads').innerHTML=(dual()?[0,1]:[0]).map(h=>`
     <button class="tap" data-pad="${h}" ${hand>=0 && hand!==h?'disabled':''} aria-label="${dual()?(h?'右手':'左手'):''}打拍">
       ${waves()}<span class="touch-label">${icon('finger')}<strong></strong>
       <kbd>${dual()?(h?'J':'F'):'空格键'}</kbd></span>${waves()}
     </button>`).join('')
   for (const el of $('pads').children) {
+    const trigger=()=>strike(+(el.dataset.pad ?? el.dataset.lane))
     const pending=new Set()
     el.onpointerdown=e=>{
       if (e.button!==0) return
@@ -154,18 +191,19 @@ function pads() {
         return
       }
       e.preventDefault()
-      strike(+el.dataset.pad)
+      trigger()
     }
     el.onpointerup=e=>{
-      if (pending.delete(e.pointerId) && !run) strike(+el.dataset.pad)
+      if (pending.delete(e.pointerId) && !run) trigger()
     }
     el.onpointercancel=e=>pending.delete(e.pointerId)
     el.oncontextmenu=e=>e.preventDefault()
-    el.onclick=e=>{if (e.detail===0) strike(+el.dataset.pad)}
+    el.onclick=e=>{if (e.detail===0) trigger()}
   }
   padText()
 }
 function padText(label) {
+  if (falling) return
   for (const el of $('pads').children) {
     const h=+el.dataset.pad
     el.querySelector('strong').textContent=label || (dual()?(h?'右手':'左手'):lesson.tone==='sanxian'?'跟弦打拍':'轻触打拍')
@@ -175,14 +213,17 @@ function lockControls(locked) {
   document.querySelector('.exercise-row').inert=locked
   $('part-controls').inert=locked
   $('method').disabled=$('how').disabled=locked
+  $('lane-choices').inert=locked
+  for (const btn of $('play-switch').children) btn.disabled=locked
 }
 function resetScreen() {
   renderScore(0)
   pads()
   stages()
-  signal(focus>=0 ? '只练当前小节，点上方 × 返回整组。' : exercise.tip)
+  const tip=laneCount()?'音符到白线时，按下对应的键。':'自动逐遍加轨。音符到白线时按对应键。'
+  signal(focus>=0 ? '只练当前小节，点上方 × 返回整组。' : falling?tip:exercise.tip)
   setButton('preview','headphones',previewMuted()?'开启声音':'试听')
-  setButton('start','play','开始练习')
+  setButton('start','play',falling?'开始挑战':'开始练习')
   document.body.classList.remove('busy','paused')
   lockControls(false)
 }
@@ -201,9 +242,20 @@ function stop() {
 }
 
 function strike(h) {
-  if (hand>=0 && h!==hand || starting) return
+  if (starting || (!falling && hand>=0 && h!==hand)) return
   const el=$('pads').children[h]
   if (!el) return
+  if (falling && run) {
+    if (!playback || run.preview) return
+    const time=playback.clock()
+    advanceLanes(time)
+    const hit=run.press(time,h)
+    if (hit) {
+      board.feedback(hit,h,time)
+      audio.tap(hit.hand,config.touch/100)
+    } else board.flash(h)
+    return
+  }
   el.classList.add('struck')
   clearTimeout(el.release)
   el.release=setTimeout(()=>el.classList.remove('struck'),105)
@@ -212,7 +264,8 @@ function strike(h) {
   } else if (!run) {
     if (!config.touch) {notify('敲击反馈已关闭，可在设置中调高音量。');return}
     const id=generation
-    audio.unlock().then(()=>{if (id===generation) audio.tap(h,config.touch/100)})
+    const side=falling ? +(h>=$('pads').children.length/2) : h
+    audio.unlock().then(()=>{if (id===generation) audio.tap(side,config.touch/100)})
       .catch(error=>{if (id===generation) soundError(error)})
   }
 }
@@ -233,7 +286,8 @@ async function launch(preview=false,first=0) {
   if (starting) return
   starting=true
   const token=++generation
-  if (!run) run=new Session(score,config,preview?'preview':mode,hand)
+  if (!run) run=falling ? new LaneSession(score,config,hand,laneCount(),preview)
+    : new Session(score,config,preview?'preview':mode,hand)
   document.body.classList.add('busy')
   document.body.classList.remove('paused')
   lockControls(true)
@@ -241,19 +295,50 @@ async function launch(preview=false,first=0) {
     await audio.unlock()
     if (token!==generation) return
     playback=run.arm(audio,first)
+    if (falling) board.start(run)
     setButton('preview','stop',preview?'停止试听':'结束')
-    setButton('start',preview?'play':'pause',preview?'开始练习':'暂停')
+    setButton('start',preview?'play':'pause',preview?(falling?'开始挑战':'开始练习'):'暂停')
     lastPaint=null
     draw()
   } catch(error) { if (token===generation) soundError(error) }
   finally { if (token===generation) starting=false }
 }
+function advanceLanes(time) {
+  for (const note of run.judge.advance(time)) {
+    board.feedback({kind:'miss'},note.lane,time)
+  }
+}
+function drawLanes(time) {
+  const {pass,remaining,bar}=run.position(time)
+  if (!run.preview) advanceLanes(time)
+  if (lastPaint?.pass!==pass || lastPaint.remaining!==remaining || lastPaint.bar!==bar) {
+    $('meter').textContent=beatLabel(bar)
+    const count=run.plan.counts[pass], next=run.plan.counts[pass+1]
+    if (run.preview) signal('试听中，观察落点，先不用按。')
+    else if (remaining) {
+      board.banner(String(remaining),'white',true)
+      signal('预备 · 跟着拍点默数')
+    } else {
+      if (lastPaint?.remaining && $('judgment').classList.contains('announce')) board.banner('')
+      signal(!run.plan.notes.length ? '这里是休止，跟着拍点默数，不用按。'
+        : next>count ? '下一遍增加到 '+next+' 轨，注意新落点。'
+        : dual() && hand<0 ? '两键同时到线时，两手一起按。' : '每个音符按一次，休止留空。')
+    }
+    lastPaint={pass,remaining,bar}
+  }
+  board.draw(time)
+}
 function draw() {
   const time=playback.clock()
-  if (time>=run.duration+Math.max(0,-config.offset/1000)) {
+  if (time>=(run.finishAt ?? run.duration)+Math.max(0,-config.offset/1000)) {
     const completed=run
     stop()
     if (!completed.preview) finish(completed)
+    return
+  }
+  if (falling) {
+    drawLanes(time)
+    frame=requestAnimationFrame(draw)
     return
   }
   const {pass,phase,remaining,bar,beat,active}=run.position(time)
@@ -289,6 +374,7 @@ function pause() {
   playback.cancel()
   playback=null
   document.body.classList.add('paused')
+  if (falling) board.banner('已暂停','white',true)
   signal('已暂停。继续时会从这一遍的开头开始。')
   padText('已暂停')
   setButton('start','play','继续练习')
@@ -298,7 +384,8 @@ function finish(session) {
   const mean=rounds.reduce((sum,x)=>sum+x.accuracy,0)/rounds.length
   const accuracy=mean===100 ? 100 : Math.min(99,Math.round(mean))
   const label=lesson.title+' · '+exercise.title
-  const entry={time:Date.now(),label,accuracy,bpm,lesson:lesson.id,index,hand,focus,mode}
+  const entry={time:Date.now(),label,accuracy,bpm,lesson:lesson.id,index,hand,focus,mode,
+    play:falling?'fall':'tap',lanes:laneCount()}
   save('history',[entry,...read('history',[])].slice(0,100))
   if (focus<0 && hand===-1) {
     best[key()]=Math.max(best[key()]||0,accuracy)
@@ -315,6 +402,28 @@ function finish(session) {
     next:$('next').disabled?null:()=>step(1)})
 }
 
+$('highway').onpointerdown=e=>{
+  if (!falling || !playback || e.button!==0) return
+  e.preventDefault()
+  const {left,width}=$('highway').getBoundingClientRect()
+  const lane=Math.floor((e.clientX-left)/width*run.plan.width)
+  if (lane>=0 && lane<run.plan.width) strike(lane)
+}
+$('highway').oncontextmenu=e=>e.preventDefault()
+$('play-switch').onclick=e=>{
+  const button=e.target.closest('[data-play]')
+  if (!button || run) return
+  falling=button.dataset.play==='fall'
+  populate($('lessons'))
+  refresh()
+}
+$('lane-choices').onclick=e=>{
+  const button=e.target.closest('[data-lanes]')
+  if (!button || run || button.disabled) return
+  lanes=+button.dataset.lanes
+  populate($('lessons'))
+  refresh()
+}
 $('preview').onclick=()=>{
   if (run) return stop()
   if (previewMuted()) {
@@ -378,10 +487,12 @@ $('settings').onclick=()=>{
     refresh()
   })
 }
-$('how').onclick=()=>guide(lesson)
+$('how').onclick=()=>guide(lesson,falling)
 $('history').onclick=()=>{
   stop()
   history(entry=>{
+    falling=entry.play==='fall'
+    if (falling) lanes=entry.lanes
     choose(entry.lesson,entry.index,entry.bpm)
     hand=entry.hand
     focus=entry.focus
@@ -393,6 +504,12 @@ document.addEventListener('keydown',e=>{
   if ($('modal').open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.code==='Escape' && run) {pause();return}
   if (e.code==='Space' && e.target.matches('button:focus-visible') && !run && !e.target.closest('#pads')) return
+  if (falling) {
+    const keys=laneKeys[$('pads').children.length]
+    const lane=/^Digit[1-4]$/.test(e.code)?Number(e.code.slice(-1))-1:keys.indexOf(e.code.replace(/^Key/,''))
+    if (lane>=0 && lane<keys.length) { e.preventDefault();strike(lane) }
+    return
+  }
   if (e.code==='Space' || e.code==='KeyF' || e.code==='KeyJ') {
     e.preventDefault()
     strike(dual() && e.code==='KeyJ'?1:0)
@@ -407,7 +524,6 @@ audio.oninterrupt=interrupt
 document.addEventListener('visibilitychange',()=>{if (document.hidden) interrupt()})
 window.addEventListener('pagehide',interrupt)
 $('lesson-count').textContent=lessons.length+' 课'
-const params=new URLSearchParams(location.search)
 const linkedLesson=lessons.find(l=>l.id===Number(params.get('lesson')))
 const linkedIndex=Number(params.get('group'))-1
 if (linkedLesson?.exercises[linkedIndex]) choose(linkedLesson.id,linkedIndex)

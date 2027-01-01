@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f6fb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="节奏练习">
-  <meta name="description" content="跟着节拍读谱，单指轻敲或双手合练。15 课涵盖基础节奏、双手协调和陕北说书三弦专项。">
+  <meta name="description" content="在跟拍和多轨下落间切换，单指轻敲或双手合练。15 课涵盖基础节奏、双手协调和陕北说书三弦专项。">
   <title>节奏练习 · Visual Rhythm</title>
   <link rel="icon" href="./mark.svg">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -17,6 +17,10 @@
 <body>
   <header class="topbar"><div class="wrap">
     <h1><img width="36" height="36" src="./mark.svg" alt="">节奏练习</h1>
+    <div id="play-switch" role="group" aria-label="选择玩法">
+      <button data-play="tap" aria-pressed="true"><i data-icon="finger"></i>跟拍</button>
+      <button data-play="fall" aria-pressed="false"><i data-icon="fall"></i>下落</button>
+    </div>
     <nav aria-label="主菜单">
       <button id="history" aria-label="练习记录"><i data-icon="history"></i><span>练习记录</span></button>
       <button id="settings" aria-label="练习设置"><i data-icon="sliders"></i><span>设置</span></button>
@@ -57,6 +61,25 @@
         <button id="method" aria-label="切换练习模式"><i data-icon="repeat"></i><span></span><i data-icon="down"></i></button>
         <div id="stages"></div>
       </div>
+      <div id="lane-choices" hidden role="group" aria-label="下落轨道">
+        <button data-lanes="0" aria-label="自动渐进">自动</button>
+        <button data-lanes="1">1 轨</button>
+        <button data-lanes="2">2 轨</button>
+        <button data-lanes="3">3 轨</button>
+        <button data-lanes="4">4 轨</button>
+      </div>
+      <section id="fall-board" hidden aria-label="下落练习区">
+        <div class="fall-hud">
+          <span><i data-icon="bolt"></i>连击 <b id="combo">0</b></span>
+          <span id="fall-pass"></span>
+          <span>命中 <b id="hits">0</b></span>
+        </div>
+        <div id="fall-progress"><div></div></div>
+        <div id="highway">
+          <canvas id="fall-canvas" aria-label="音符到达白线时按对应的键"></canvas>
+        </div>
+        <div id="judgment" aria-hidden="true" hidden></div>
+      </section>
       <div id="pads"></div>
       <div id="feedback" role="status"></div>
       <div class="actions">

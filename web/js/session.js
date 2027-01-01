@@ -65,7 +65,7 @@ export class Session {
     const origin = audio.now + .08 + Math.max(0,-offset) + this.countIn - start
     const queue = []
     const add = (t,play) => queue.push({at:origin+t,play})
-    if (this.countIn && options.click) {
+    if (this.countIn && !this.preview && options.click) {
       for (const beat of score.beats.filter(b=>b.bar===0)) {
         add(start-this.countIn+beat.time, t=>audio.click(t,beat.accent,options.click/100))
       }

@@ -50,20 +50,28 @@ dialog.onclick=e=>{
   if (e.clientX<box.left || e.clientY<box.top || e.clientX>box.right || e.clientY>box.bottom) close()
 }
 
-export function guide(lesson) {
+export function guide(lesson,falling) {
+  const fallingHelp=`
+    <h3>音符落到白线时按键</h3>
+    <p>先点试听看一遍，再开始挑战。每个音符按一下对应的键，长音不用按住。空拍不按，两个音同时到线就双指齐按。也可以直接点轨道。</p>
+    <h3>固定键位，逐遍加轨</h3>
+    <p>自动模式四个键保持原位，先练一个键，然后由中间两键扩到三轨、四轨。双手合练从两轨起步。选固定轨数时，连续练四遍。</p>
+    <p>竖握手机，左拇指管左边两键，右拇指管右边两键。电脑按数字键 1–4，也可按四轨 D F J K、三轨 D F J、双轨 F J 或单轨空格。</p>
+    <h3>练准再加速</h3>
+    <p>同轨偏差 50 毫秒内得满分，120 毫秒内得半分。漏按、多按会断连。错轨会记为多按，原音符仍可补按。点 BPM 调速，结束后可选错拍小节慢练。</p>`
   modal('怎样练习',`
     ${lesson.tone==='sanxian'?`<h3>陕北说书 · 三弦</h3>
     <p>每小节数两拍，木板声帮你稳住速度。跟着弦声打拍，重拨、轻拨、闷音各敲一下，空拍不敲。手机只评落点时间。</p>
     <p>这是原创节奏练习，三弦音色由 Sound 生成。想单听弦声，可在设置里把节拍器调到零。</p>`:''}
-    <h3>先听一遍，再跟着打拍</h3>
+    ${falling?fallingHelp:`<h3>先听一遍，再跟着打拍</h3>
     <p>开始前会数一个小节。示范时听节奏，跟练时敲下方打拍区，独练时自己读谱。最后检验会撤掉颜色、读音和逐音提示。</p>
     ${lesson.tone==='sanxian'?'':'<p>Ta 敲一下，Ti-Ti 在一拍里均匀敲两下。长音只在开头敲一次，不用按住。看到 Shh 时不敲，心里继续数拍。</p>'}
     <h3>一只手就能练</h3>
     <p>电脑按空格键打拍。双手课左手读上行，右手读下行，分别按 F 和 J。手机可以同时触摸左右两区。</p>
     <h3>如何计分</h3>
     <p>偏差在 50 毫秒内得满分，120 毫秒内得半分。休止时要留空。漏敲和多敲都降低准确率，示范与试听不计分。每遍独立计分，再取平均。</p>
-    <p>点速度数字调整 BPM。蓝牙耳机有延迟时，在设置里跟拍校准。点课程标题换课，点组号挑选练习。</p>
-    <button class="primary wide" id="understood">开始读谱</button>`)
+    <p>点速度数字调整 BPM。蓝牙耳机有延迟时，在设置里跟拍校准。点课程标题换课，点组号挑选练习。</p>`}
+    <button class="primary wide" id="understood">知道了</button>`)
   $('understood').onclick=close
 }
 
@@ -188,10 +196,11 @@ export function history(select) {
     const stamp=new Date(entry.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
     const part=entry.hand<0 ? '' : entry.hand?' · 右手':' · 左手'
     const focus=entry.focus<0?'':' · 单小节'
+    const play=entry.play==='fall'?'下落 · '+(entry.lanes?entry.lanes+' 轨':'自动'):'跟拍'
     button.innerHTML='<span></span><b></b>'
     button.firstElementChild.textContent=l.title+' · 第 '+(entry.index+1)+' 组'+part+focus
     const info=document.createElement('small')
-    info.textContent=stamp+'　'+entry.bpm+' BPM'
+    info.textContent=play+' · '+entry.bpm+' BPM　'+stamp
     button.firstElementChild.append(info)
     button.lastElementChild.textContent=entry.accuracy+'%'
     button.onclick=()=>select(entry)
@@ -206,7 +215,8 @@ function differences(round,bar,score,dual) {
   return errors.map(r=>{
     const beat=lastMatching(score.beats,b=>b.bar===bar && b.time<=Math.max(0,r.time))?.beat ?? 0
     const timing=r.delta==null?'':' '+Math.round(Math.abs(r.delta)*1000)+' ms'
-    const side=dual ? r.hand?'右手 · ':'左手 · ' : ''
+    const side=r.lane!=null?'键 '+(r.lane+1)+' · ':dual ? r.hand?'右手 · ':'左手 · ' : ''
+    if (r.expectedLane!=null) return `<span class="fault">按了键 ${r.lane+1}，应按键 ${r.expectedLane+1}</span>`
     const start=score.beats.find(b=>b.beat===beat && b.bar===bar)
     const within=score.notes.filter(n=>n.hand===r.hand && n.bar===bar && n.time>=start.time && n.time<start.time+start.duration-1e-8)
     const order=within.findIndex(n=>n.index===r.index)
@@ -220,9 +230,11 @@ export function review({session,rounds,accuracy,focus,audio,config,retry,next}) 
   const halt=()=>{serial++;audio.stop();clearTimeout(timer)}
   const node=modal('练习复盘',`
     <div class="result-head"><strong>${accuracy}%</strong><span>平均准确率</span></div>
+    ${session.plan?`<div class="streak">${icon('bolt')}最高连击 ${session.judge.best} · ${session.lanes?session.lanes+' 轨':'自动加轨'}</div>`:''}
     <div id="passes">${rounds.map((r,i)=>`<button data-pass="${i}">${r.pass+1} · ${r.phase}<b>${r.accuracy}%</b></button>`).join('')}</div>
     <div id="stats"></div>
     <div id="listen-back"><button data-replay="demo">${icon('headphones')} 听示范</button><button data-replay="mine">${icon('wave')} 听自己</button></div>
+    ${session.plan?'<p>数字对应按键，红色标出需要再练的位置。</p>':''}
     <div id="breakdown"></div>
     <div class="actions"><button class="outline" id="repeat">再练一遍</button><button class="primary" id="advance">${next?'下一组':'返回课程'}</button></div>`,halt)
   function display() {
@@ -240,6 +252,10 @@ export function review({session,rounds,accuracy,focus,audio,config,retry,next}) 
         <div class="faults">${differences(round,i,score,dual)}</div>
       </div>`).join('')
     for (const [i,line] of [...$('breakdown').children].entries()) {
+      if (session.plan) for (const r of round.results.filter(r=>r.bar===i && r.kind!=='extra')) {
+        const label=line.querySelector(`[data-note="${r.hand}-${r.index}"] text`)
+        if (label) label.textContent=String(r.lane+1)
+      }
       for (const r of round.results.filter(r=>r.bar===i && r.kind!=='perfect')) {
         line.querySelector(`[data-note="${r.hand}-${r.index}"]`)?.classList.add('error-note')
       }
